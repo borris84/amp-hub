@@ -55,6 +55,13 @@ nodes are there, and sends everyone in a channel that has been quiet for `AMP_CH
 (default 300) back to the main channel. What is reported outside (to AllStarLink, and the 
 list of linked nodes that each node gets) doesn't change. `AMP_CHANNEL_MAX` (default 9, 0 
 is off). Icecast streams only have the main channel.
+- Squelch trim: a node with a long squelch tail that can't be shortened at the node can 
+have the end of its transmissions cut off. Its audio is delayed by the trim (0 to 2000 ms), 
+and when it stops sending, what is still being held is thrown away: it starts the trim later 
+and ends when it stopped, minus the tail. Set, by node number or call sign, from the control 
+socket (`amp-hub-rx "squelch trim <node> <ms>"`, in effect from the node's next transmission), 
+and kept in `AMP_SQUELCH_TRIM_FILE` (default `/var/lib/amp-hub/squelch-trim.json`) so it 
+stays when the hub is restarted.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

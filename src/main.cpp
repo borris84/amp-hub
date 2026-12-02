@@ -79,6 +79,8 @@ using namespace kc1fsz;
 static const char* VERSION = "20260404.0";
 // What is reported to the ASL stats server (shared with the service thread)
 static amp::StatsCounters statsCounters;
+// The squelch trim of each node (how much of the end of its transmissions is cut off)
+static amp::SquelchTrim squelchTrim;
 static const char* PUBLIC_USER = "radio";
 
 static void sigHandler(int sig);
@@ -176,8 +178,21 @@ int main(int argc, const char** argv) {
     }
 
     // The socket that scripts use to ask this node questions (amp-rx)
+    // The squelch trim of nodes with a long squelch tail. It is kept in a file and can 
+    // be changed from the control socket (amp-hub-rx "squelch trim <node> <ms>").
+    {
+        const char* file = getenv("AMP_SQUELCH_TRIM_FILE") != 0 && getenv("AMP_SQUELCH_TRIM_FILE")[0] != 0 ?
+            getenv("AMP_SQUELCH_TRIM_FILE") : "/var/lib/amp-hub/squelch-trim.json";
+        std::string err;
+        if (!squelchTrim.load(file, err))
+            log.error("Squelch trim not loaded: %s", err.c_str());
+        else if (!squelchTrim.all().empty())
+            log.info("Squelch trim for %u node(s) from %s", (unsigned)squelchTrim.all().size(), file);
+        bridge10.setSquelchTrim(&squelchTrim);
+    }
     amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
         statsCounters);
+    control.setSquelchTrim(&squelchTrim);
     control.startFromEnv("/run/amp-hub/control.sock");
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 

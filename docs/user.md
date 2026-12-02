@@ -154,6 +154,35 @@ number of channels and the idle time.
 
 
 
+# Squelch Trim For A Node With A Long Squelch Tail
+
+Some nodes send a burst of noise at the end of every transmission (a long squelch tail) 
+and can't do anything about it. Instead of making them change their configuration, 
+the hub can trim the end of their transmissions. Give the node a squelch trim, for example 
+300 ms: the hub delays everything the node sends by 300 ms, and when the node stops sending
+it throws away whatever is still waiting. So the node's transmissions start 300 ms later
+and end when the node stops, minus their last 300 ms, which is the tail. Pick a trim that is 
+about as long as the tail: a trim that is longer takes some of the end of the speech off too. 
+The trim can be 0 to 2000 ms, in steps of 20 ms.
+
+The trims are set from the command socket (see below), by node number, or call sign for
+an app. A change is in effect from that node's next transmission, with no restart:
+
+    amp-hub-rx "squelch trim 1999 300"      # set it
+    amp-hub-rx "squelch trim 1999"          # see it
+    amp-hub-rx "squelch trim"               # see all of them
+    amp-hub-rx "squelch trim 1999 off"      # take it away
+
+They are kept in `AMP_SQUELCH_TRIM_FILE` (default `/var/lib/amp-hub/squelch-trim.json`), 
+which looks like `{"trims": {"1999": 300, "W1AW": 150}}` and is written whenever a trim is
+changed, so they stay when the hub is restarted. You can also edit the file and restart the hub.
+Changes are only accepted through the socket if it isn't one that anybody on the machine can 
+write to (`AMP_CONTROL_SOCKET_MODE=666`); the trims can still be looked at. The trim is only
+exact for a node that says when it unkeys, as nodes on AllStarLink do; for one that just stops
+sending, up to about 60 ms of its tail gets through. What the node sent is still what is
+counted in the statistics and kept in the archive (the trim only changes what the other
+nodes hear).
+
 # Asking The Hub Questions From A Script
 
 Scripts on the same machine can ask the hub what it is doing, the same way
