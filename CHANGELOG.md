@@ -32,6 +32,11 @@ an unkey are reported right away, as on ASL. The node list is kept current (it
 used to keep showing a node after it hung up). These are counted per connection, not in 
 real time: two callers talking for 10 seconds at once count as 20 seconds. 
 `AMP_ASL_STAT_INTERVAL_SEC` sets how often the full report goes (default 180).
+- Local commands for scripts, like `asterisk -rx` with app_rpt: 
+`amp-hub-rx "rpt show variables <node>"` (the `RPT_RXKEYED`, `RPT_TXKEYED`, 
+`RPT_LINKS`, `RPT_NUMLINKS`, `RPT_ALINKS`, `RPT_NUMALINKS`, `RPT_ETXKEYED` and 
+`RPT_AUTOPATCHUP` variables) and `amp-hub-rx "rpt stats <node>"`, over a Unix 
+socket (`AMP_CONTROL_SOCKET`, default `/run/amp-hub/control.sock`).
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

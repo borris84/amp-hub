@@ -133,3 +133,27 @@ There are a limited number of DTMF commands supported at the moment:
 | *76      | Enter parrot mode (your connection only) |
 
 
+
+# Asking The Hub Questions From A Script
+
+Scripts on the same machine can ask the hub what it is doing, the same way
+they would use `asterisk -rx` with app_rpt:
+
+    amp-hub-rx "rpt show variables 672731"
+    amp-hub-rx "rpt stats 672731"
+
+`rpt show variables` prints `RPT_RXKEYED` (1 while any connection is
+transmitting to the hub), `RPT_TXKEYED` (1 while the hub is sending audio to any
+connection), `RPT_NUMLINKS`, `RPT_LINKS` (ex: `2,T1234,T5678`), `RPT_NUMALINKS`, 
+`RPT_ALINKS` (ex: `2,1234TK,5678TU`, K = keyed, U = unkeyed), `RPT_ETXKEYED` and 
+`RPT_AUTOPATCHUP` (these two are always 0). `rpt stats` prints the key-ups, TX 
+time, kerchunks, time outs, commands run and the connected nodes. An example:
+
+    if amp-hub-rx "rpt show variables 672731" | grep -q "RPT_RXKEYED=1"; then
+        echo "someone is talking"
+    fi
+
+The command talks to a Unix socket, `/run/amp-hub/control.sock` by default
+(`AMP_CONTROL_SOCKET` in `/etc/amp-hub.env`, `OFF` turns it off). By default only 
+root and the hub's user and group can use it (`AMP_CONTROL_SOCKET_MODE=666` 
+lets any user on the machine).

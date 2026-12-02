@@ -134,6 +134,16 @@ target_include_directories(amp-hub PRIVATE amp-core/src)
 target_link_libraries(amp-hub -lcurl)
 target_link_libraries(amp-hub -lopus)
 
+# Local control socket and the amp-rx command (the equivalent of 
+# "asterisk -rx" for scripts)
+target_sources(amp-hub PRIVATE
+  amp-core/src/ControlServer.cpp
+  amp-core/src/NodeCommands.cpp
+  amp-core/src/NodeControl.cpp
+)
+add_executable(amp-hub-rx amp-core/src/tools/amp-rx.cpp)
+target_compile_definitions(amp-hub-rx PRIVATE AMP_RX_NAME="amp-hub-rx" AMP_RX_SOCKET="/run/amp-hub/control.sock")
+
 # Icecast streaming: MP3 (LAME) to an Icecast server (libshout). It's optional,
 # without these libraries the program builds but can't stream. On Debian: 
 # apt install libmp3lame-dev libshout3-dev
@@ -161,7 +171,7 @@ target_link_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/lib
 target_link_libraries(amp-hub -lpiper -lonnxruntime)
 
 # Installation 
-install(TARGETS amp-hub RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin COMPONENT amp-hub)
+install(TARGETS amp-hub amp-hub-rx RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin COMPONENT amp-hub)
 install(FILES scripts/install.sh DESTINATION ${CMAKE_INSTALL_PREFIX} COMPONENT amp-hub)
 install(FILES scripts/upgrade.sh DESTINATION ${CMAKE_INSTALL_PREFIX} COMPONENT amp-hub)
 install(FILES etc/amp-hub.env DESTINATION ${CMAKE_INSTALL_PREFIX}/etc COMPONENT amp-hub)

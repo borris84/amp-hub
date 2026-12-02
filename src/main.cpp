@@ -46,6 +46,7 @@
 #include "LineIAX2.h"
 #include "EventLoop.h"
 #include "Bridge.h"
+#include "NodeControl.h"
 #ifdef AMP_ICECAST
 #include "StreamService.h"
 #endif
@@ -147,6 +148,11 @@ int main(int argc, const char** argv) {
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
     bridge10.setStats(&statsCounters);
+
+    // The socket that scripts use to ask this node questions (amp-rx)
+    amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
+        statsCounters);
+    control.startFromEnv("/run/amp-hub/control.sock");
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 
     // Icecast streams (AMP_ICECAST_<n>_*), if any are configured
