@@ -149,6 +149,15 @@ int main(int argc, const char** argv) {
     bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
     bridge10.setStats(&statsCounters);
 
+    // What the parrot says after a recording, and how long it waits before it 
+    // speaks. The file is read again when it changes.
+    if (getenv("AMP_PARROT_SPEAK_DELAY_MS") != 0 && getenv("AMP_PARROT_SPEAK_DELAY_MS")[0] != 0) {
+        const int ms = atoi(getenv("AMP_PARROT_SPEAK_DELAY_MS"));
+        bridge10.setParrotSpeakDelayMs(ms < 0 ? 0 : (unsigned)ms);
+        log.info("Parrot waits %d ms before it speaks", ms < 0 ? 0 : ms);
+    }
+    bridge10.setParrotSummaryFile(getenv("AMP_PARROT_SUMMARY_FILE"));
+
     // The socket that scripts use to ask this node questions (amp-rx)
     amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
         statsCounters);

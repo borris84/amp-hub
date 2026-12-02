@@ -157,3 +157,15 @@ The command talks to a Unix socket, `/run/amp-hub/control.sock` by default
 (`AMP_CONTROL_SOCKET` in `/etc/amp-hub.env`, `OFF` turns it off). By default only 
 root and the hub's user and group can use it (`AMP_CONTROL_SOCKET_MODE=666` 
 lets any user on the machine).
+
+# Changing What The Parrot Says
+
+The hub's parrot (DTMF *76) says something about a caller's recording and then
+plays it back. What it says can be changed with a JSON file: the words, the
+order, lists of phrases that it picks from at random, and where the recording is
+played. Set `AMP_PARROT_SUMMARY_FILE` in `/etc/amp-hub.env` to the file. It is read
+again whenever it is saved. The format is described in the asl-parrot project's
+[docs/parrot-summary.md](https://github.com/borris84/asl-parrot/blob/codec-64bit/docs/parrot-summary.md)
+(with an example in `etc/parrot-summary.example.json`). `AMP_PARROT_SPEAK_DELAY_MS` 
+(default 500) is how long the parrot waits after it starts transmitting before it
+speaks, for radios that need a moment to key up.

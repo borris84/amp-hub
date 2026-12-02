@@ -40,6 +40,10 @@ socket (`AMP_CONTROL_SOCKET`, default `/run/amp-hub/control.sock`).
 - The parrot (DTMF *76) says when a recording has a PL tone (CTCSS) or a DCS code
 under the audio, and which one: it is often the loudest thing in the recording and 
 makes the levels read high.
+- The parrot (DTMF *76): what it says after a recording can be changed with a JSON file 
+(`AMP_PARROT_SUMMARY_FILE`: the words, the order, phrases picked at random, where the 
+recording goes). It no longer says "Playback". It waits `AMP_PARROT_SPEAK_DELAY_MS` (default
+500) after it starts transmitting before it speaks. See asl-parrot's docs/parrot-summary.md.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
