@@ -78,6 +78,7 @@ add_executable(amp-hub
   amp-core/src/TTSService.cpp
   amp-core/src/ProgramUtils.cpp
   amp-core/src/LineParrot.cpp
+  amp-core/src/SubAudibleDetector.cpp
   amp-core/src/voter/VoterUtil.cpp
   amp-core/src/voter/VoterPeer.cpp
   amp-core/src/voter/LineVoter.cpp

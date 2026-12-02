@@ -37,6 +37,9 @@ real time: two callers talking for 10 seconds at once count as 20 seconds.
 `RPT_LINKS`, `RPT_NUMLINKS`, `RPT_ALINKS`, `RPT_NUMALINKS`, `RPT_ETXKEYED` and 
 `RPT_AUTOPATCHUP` variables) and `amp-hub-rx "rpt stats <node>"`, over a Unix 
 socket (`AMP_CONTROL_SOCKET`, default `/run/amp-hub/control.sock`).
+- The parrot (DTMF *76) says when a recording has a PL tone (CTCSS) or a DCS code
+under the audio, and which one: it is often the loudest thing in the recording and 
+makes the levels read high.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
