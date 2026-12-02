@@ -56,6 +56,7 @@
 #include "voter/LineVoter.h"
 #include "IAX2Util.h"
 #include "AppAuthValidatorCurl.h"
+#include "AudioFile.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -79,6 +80,8 @@ static void sigHandler(int sig);
 // This variable controls the maximum number of calls that the hub can accept.
 static amp::BridgeCall bridgeCallSpace[MAX_CALLS];
 static LineIAX2::Call iax2CallSpace[MAX_CALLS];
+// Optional audio played to app callers (loaded once at startup)
+static std::vector<PCM16Frame> appGreetingAudio;
 
 int main(int argc, const char** argv) {
 
@@ -196,6 +199,27 @@ int main(int argc, const char** argv) {
             getenv("AMP_APPAUTH_URL"));
         iax2Channel1.setAppAuthValidator(appAuthValidator.get());
         log.info("App authentication enabled");
+    }
+
+    // Optional sound file played to each app caller after a delay (ASL3 
+    // waits 3 seconds and then plays "connected to node ...").
+    if (getenv("AMP_APP_GREETING_FILE") != 0 && getenv("AMP_APP_GREETING_FILE")[0] != 0) {
+        const char* file = getenv("AMP_APP_GREETING_FILE");
+        unsigned delayMs = 3000;
+        if (getenv("AMP_APP_GREETING_DELAY_MS") != 0)
+            delayMs = atoi(getenv("AMP_APP_GREETING_DELAY_MS"));
+        std::string err;
+        if (amp::loadAudioFile48K(file, appGreetingAudio, err)) {
+            if (!err.empty())
+                log.info("App greeting %s: %s", file, err.c_str());
+            bridge10.setAppGreetingAudio(&appGreetingAudio, delayMs);
+            log.info("App greeting %s (%u ms) after %u ms", file, 
+                (unsigned)appGreetingAudio.size() * 20, delayMs);
+            if (!appAuthValidator)
+                log.info("App greeting is only used when AMP_IAX_APPAUTH=ON");
+        } else {
+            log.error("Unable to load app greeting %s: %s", file, err.c_str());
+        }
     }
 
     // Determine the address family, defaulting to IPv4

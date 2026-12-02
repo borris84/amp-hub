@@ -66,6 +66,7 @@ add_executable(amp-hub
   amp-core/src/Transcoder_G722.cpp
   amp-core/src/Transcoder_Opus.cpp
   amp-core/src/AppAuthValidatorCurl.cpp
+  amp-core/src/AudioFile.cpp
   amp-core/src/Bridge.cpp
   amp-core/src/BridgeCall.cpp
   amp-core/src/BridgeIn.cpp

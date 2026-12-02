@@ -11,6 +11,9 @@ Ampersand peers only, intended for hub-to-hub links), Opus
 - Packet loss concealment for 48K linear.
 - App authentication (`AMP_IAX_APPAUTH=ON`) for RepeaterPhone, DVSwitch
 Mobile, etc.
+- Optional sound file played to each app caller after a delay, like the 
+ASL3 `[allstar-public]` dialplan (`AMP_APP_GREETING_FILE`, 
+`AMP_APP_GREETING_DELAY_MS`, default 3000).
 - `AMP_IAX_AUTHMODE` is now `OPEN` or `REQUIRED`. The old `SOURCE_IP` and 
 `CHALLENGE_ED25519` values mean `REQUIRED` (the method is picked per call).
 - Builds need libopus (`libopus-dev`).
