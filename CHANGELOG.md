@@ -1,5 +1,20 @@
 # Amp Hub Change Log
 
+## Unreleased (borris84 fork)
+
+- Upgrade to the current amp-core (Asterisk-compatible codec negotiation,
+64-bit codec masks, ASL App Authentication).
+- Optional CODECs, off by default: 48K linear (`AMP_CODEC_SLIN48`, 
+Ampersand peers only, intended for hub-to-hub links), Opus 
+(`AMP_CODEC_OPUS`) and G.722 (`AMP_CODEC_G722`). Preference order is 
+48K linear, Opus, 16K linear, G.722, 8K linear, mu-law, G.726.
+- Packet loss concealment for 48K linear.
+- App authentication (`AMP_IAX_APPAUTH=ON`) for RepeaterPhone, DVSwitch
+Mobile, etc.
+- `AMP_IAX_AUTHMODE` is now `OPEN` or `REQUIRED`. The old `SOURCE_IP` and 
+`CHALLENGE_ED25519` values mean `REQUIRED` (the method is picked per call).
+- Builds need libopus (`libopus-dev`).
+
 ## 2026-02-25
 
 - Upgrade to the latest core that has some audio speed improvements.

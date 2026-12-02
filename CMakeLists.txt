@@ -53,16 +53,19 @@ add_executable(amp-hub
   amp-core/src/Message.cpp
   amp-core/src/Line.cpp
   amp-core/src/LineIAX2.cpp
+  amp-core/src/LineIAX2_base.cpp
   amp-core/src/IAX2FrameFull.cpp
   amp-core/src/IAX2Util.cpp
   amp-core/src/RegisterTask.cpp
   amp-core/src/StatsTask.cpp
-  amp-core/src/RetransmissionBufferStd.cpp
   amp-core/src/Transcoder_G711_ULAW.cpp
   amp-core/src/Transcoder_SLIN_48K.cpp
   amp-core/src/Transcoder_SLIN_16K.cpp
   amp-core/src/Transcoder_SLIN_8K.cpp
   amp-core/src/Transcoder_G726.cpp
+  amp-core/src/Transcoder_G722.cpp
+  amp-core/src/Transcoder_Opus.cpp
+  amp-core/src/AppAuthValidatorCurl.cpp
   amp-core/src/Bridge.cpp
   amp-core/src/BridgeCall.cpp
   amp-core/src/BridgeIn.cpp
@@ -78,6 +81,7 @@ add_executable(amp-hub
   amp-core/src/voter/VoterPeer.cpp
   amp-core/src/voter/LineVoter.cpp
   kc1fsz-tools-cpp/src/Common.cpp
+  kc1fsz-tools-cpp/src/TaggedBuffer.cpp
   kc1fsz-tools-cpp/src/NetUtils.cpp
   kc1fsz-tools-cpp/src/MicroDNS.cpp
   kc1fsz-tools-cpp/src/StdPollTimer.cpp
@@ -102,6 +106,8 @@ add_executable(amp-hub
   g726-codec/src/g711.c
   g726-codec/src/g72x.c
   g726-codec/src/g726_32.c
+  libg722/g722_encode.c
+  libg722/g722_decode.c
 )
 target_compile_options(amp-hub PRIVATE -Wall -Wpedantic -g -O3 -mtune=native -ffast-math)
 
@@ -118,12 +124,14 @@ target_include_directories(amp-hub PRIVATE amp-core/include)
 target_include_directories(amp-hub PRIVATE cpp-httplib)
 target_include_directories(amp-hub PRIVATE json/include)
 target_include_directories(amp-hub PRIVATE g726-codec/src)
+target_include_directories(amp-hub PRIVATE libg722)
 
 # The untared libpiper
 target_include_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/include)
 # TODO: REMOVE
 target_include_directories(amp-hub PRIVATE amp-core/src)
 target_link_libraries(amp-hub -lcurl)
+target_link_libraries(amp-hub -lopus)
 target_link_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper)
 target_link_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/lib)
 target_link_libraries(amp-hub -lpiper -lonnxruntime)

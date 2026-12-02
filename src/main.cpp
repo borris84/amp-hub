@@ -26,6 +26,7 @@
 #include <cmath> 
 #include <queue>
 #include <thread>
+#include <memory>
 
 // 3rd party
 #include <curl/curl.h>
@@ -53,6 +54,8 @@
 #include "TimerTask.h"
 #include "QueueConsumer.h"
 #include "voter/LineVoter.h"
+#include "IAX2Util.h"
+#include "AppAuthValidatorCurl.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -129,7 +132,10 @@ int main(int argc, const char** argv) {
     // Setup the conference bridge
     amp::Bridge bridge10(log, traceLog, clock, router, amp::BridgeCall::Mode::NORMAL, 
         LINE_ID_BRIDGE, 
-        LINE_ID_TTS, 0, 0, 1, LINE_ID_STATS, bridgeCallSpace, MAX_CALLS);
+        LINE_ID_TTS, 0, 0, 1, LINE_ID_STATS, 
+        // No simple TTS
+        0, 
+        bridgeCallSpace, MAX_CALLS);
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
@@ -139,18 +145,57 @@ int main(int argc, const char** argv) {
     amp::NumberAuthorizerStd sourceVal(getenv("AMP_IAX_ALLOWLIST"));
     // IMPORTANT: The directed POKE feature is turned on here!
     LineIAX2 iax2Channel1(log, traceLog, clock, LINE_ID_IAX, router, &destVal, &sourceVal, 
-        0, LINE_ID_BRIDGE, PUBLIC_USER, iax2CallSpace, MAX_CALLS);
+        // No local registry or local (private) authenticator
+        0, 0, 
+        LINE_ID_BRIDGE, PUBLIC_USER, iax2CallSpace, MAX_CALLS);
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
     //iax2Channel0.setTrace(true);
     iax2Channel1.setPrivateKey(getenv("AMP_PRIVATE_KEY"));
-    iax2Channel1.setDNSRoot(getenv("AMP_ASL_DNS_ROOT"));
+    iax2Channel1.setASLDNSRoot(getenv("AMP_ASL_DNS_ROOT"));
+    // OPEN = no authentication. REQUIRED = public callers are authenticated
+    // with an ED25519 challenge if they support it, otherwise by checking 
+    // their source IP against the ASL registry. SOURCE_IP and 
+    // CHALLENGE_ED25519 are the older names and both mean REQUIRED now, 
+    // since amp-core picks the method per call.
     if (getenv("AMP_IAX_AUTHMODE")) {
-        if (strcmp(getenv("AMP_IAX_AUTHMODE"), "OPEN") == 0) 
-            iax2Channel1.setAuthMode(LineIAX2::AuthMode::OPEN);
-        else if (strcmp(getenv("AMP_IAX_AUTHMODE"), "SOURCE_IP") == 0) 
-            iax2Channel1.setAuthMode(LineIAX2::AuthMode::SOURCE_IP);
-        else if (strcmp(getenv("AMP_IAX_AUTHMODE"), "CHALLENGE_ED25519") == 0) 
-            iax2Channel1.setAuthMode(LineIAX2::AuthMode::CHALLENGE_ED25519);
+        const char* mode = getenv("AMP_IAX_AUTHMODE");
+        if (strcmp(mode, "OPEN") == 0) {
+            iax2Channel1.setAuthenticationRequired(false);
+            iax2Channel1.setAuthenticationChecked(false);
+        }
+        else if (strcmp(mode, "REQUIRED") == 0 ||
+                 strcmp(mode, "SOURCE_IP") == 0 ||
+                 strcmp(mode, "CHALLENGE_ED25519") == 0) {
+            iax2Channel1.setAuthenticationRequired(true);
+            iax2Channel1.setAuthenticationChecked(true);
+        }
+        else 
+            log.error("Unrecognized AMP_IAX_AUTHMODE %s", mode);
+    }
+
+    // Optional CODECs. The order of preference is SLIN48 (Ampersand peers 
+    // only), Opus, SLIN16, G.722, SLIN8, ULAW, G.726.
+    if (getenv("AMP_CODEC_G722") != 0 && strcmp(getenv("AMP_CODEC_G722"), "ON") == 0) {
+        log.info("G.722 CODEC enabled");
+        setCodecEnabled(CODECType::IAX2_CODEC_G722, true);
+    }
+    if (getenv("AMP_CODEC_SLIN48") != 0 && strcmp(getenv("AMP_CODEC_SLIN48"), "ON") == 0) {
+        log.info("SLIN48 CODEC enabled");
+        setCodecEnabled(CODECType::IAX2_CODEC_SLIN_48K, true);
+    }
+    if (getenv("AMP_CODEC_OPUS") != 0 && strcmp(getenv("AMP_CODEC_OPUS"), "ON") == 0) {
+        log.info("Opus CODEC enabled");
+        setCodecEnabled(CODECType::IAX2_CODEC_OPUS, true);
+    }
+
+    // AllStarLink App Authentication (ASL002) so that apps (RepeaterPhone, 
+    // DVSwitch Mobile, etc.) can connect using the "allstar-public" user.
+    std::unique_ptr<AppAuthValidatorCurl> appAuthValidator;
+    if (getenv("AMP_IAX_APPAUTH") != 0 && strcmp(getenv("AMP_IAX_APPAUTH"), "ON") == 0) {
+        appAuthValidator = std::make_unique<AppAuthValidatorCurl>(log, 
+            getenv("AMP_APPAUTH_URL"));
+        iax2Channel1.setAppAuthValidator(appAuthValidator.get());
+        log.info("App authentication enabled");
     }
 
     // Determine the address family, defaulting to IPv4
