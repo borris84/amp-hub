@@ -46,6 +46,9 @@
 #include "LineIAX2.h"
 #include "EventLoop.h"
 #include "Bridge.h"
+#ifdef AMP_ICECAST
+#include "StreamService.h"
+#endif
 #include "MultiRouter.h"
 #include "ThreadUtil.h"
 #include "MultiRouter.h"
@@ -142,6 +145,16 @@ int main(int argc, const char** argv) {
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
+
+    // Icecast streams (AMP_ICECAST_<n>_*), if any are configured
+#ifdef AMP_ICECAST
+    amp::StreamService streams(log);
+    if (streams.configureFromEnv("Ampersand Hub") > 0)
+        bridge10.setTap(streams.tap());
+#else
+    if (getenv("AMP_ICECAST_1_HOST") != 0)
+        log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
+#endif
 
     // Setup the IAX line
     amp::NumberAuthorizerStd destVal(getenv("AMP_NODE0_NUMBER"));

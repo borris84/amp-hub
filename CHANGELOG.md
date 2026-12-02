@@ -18,6 +18,12 @@ ASL3 `[allstar-public]` dialplan (`AMP_APP_GREETING_FILE`,
 `AMP_APP_GREETING_DELAY_MS`, default 3000).
 - `AMP_IAX_AUTHMODE` is now `OPEN` or `REQUIRED`. The old `SOURCE_IP` and 
 `CHALLENGE_ED25519` values mean `REQUIRED` (the method is picked per call).
+- Icecast streaming (`AMP_ICECAST_<n>_*`): MP3 at a configurable bit rate, 
+mono or stereo, at 48, 16 or 8 kHz (16 kbps/8 kHz mono for Broadcastify). 
+Several streams at once, each kept connected quietly. Stereo places callers 
+by connection order. A -0.1 dBFS limiter protects the stream from clipping. 
+Needs `libmp3lame-dev` and `libshout3-dev` to build (without them the hub still
+builds, with streaming off).
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

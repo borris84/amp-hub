@@ -15,7 +15,7 @@ Thanks to Frank (KG9M) for his assistance with design and testing.
     sudo apt update
     sudo apt -y upgrade
     # Make sure you have all the packages needed to build
-    sudo apt -y install cmake build-essential git xxd libasound2-dev libcurl4-gnutls-dev libusb-1.0-0-dev libopus-dev emacs-nox gdb
+    sudo apt -y install cmake build-essential git xxd libasound2-dev libcurl4-gnutls-dev libusb-1.0-0-dev libopus-dev libmp3lame-dev libshout3-dev emacs-nox gdb
     # Setup release-specific variable:
     export AMP_HUB_VERSION=20260225
     export AMP_ARCH=$(uname -m)

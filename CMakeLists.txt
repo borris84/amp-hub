@@ -133,6 +133,29 @@ target_include_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/
 target_include_directories(amp-hub PRIVATE amp-core/src)
 target_link_libraries(amp-hub -lcurl)
 target_link_libraries(amp-hub -lopus)
+
+# Icecast streaming: MP3 (LAME) to an Icecast server (libshout). It's optional,
+# without these libraries the program builds but can't stream. On Debian: 
+# apt install libmp3lame-dev libshout3-dev
+find_library(AMP_LAME_LIB mp3lame HINTS /opt/homebrew/lib /usr/local/lib)
+find_library(AMP_SHOUT_LIB shout HINTS /opt/homebrew/lib /usr/local/lib)
+find_path(AMP_LAME_INCLUDE lame/lame.h HINTS /opt/homebrew/include /usr/local/include)
+find_path(AMP_SHOUT_INCLUDE shout/shout.h HINTS /opt/homebrew/include /usr/local/include)
+if (AMP_LAME_LIB AND AMP_SHOUT_LIB AND AMP_LAME_INCLUDE AND AMP_SHOUT_INCLUDE)
+  message(STATUS "Icecast streaming enabled")
+  target_sources(amp-hub PRIVATE
+    amp-core/src/StreamMixer.cpp
+    amp-core/src/StreamConfig.cpp
+    amp-core/src/StreamService.cpp
+    amp-core/src/Mp3Encoder.cpp
+    amp-core/src/Mp3Stream.cpp
+  )
+  target_compile_definitions(amp-hub PRIVATE AMP_ICECAST)
+  target_include_directories(amp-hub PRIVATE ${AMP_LAME_INCLUDE} ${AMP_SHOUT_INCLUDE})
+  target_link_libraries(amp-hub ${AMP_LAME_LIB} ${AMP_SHOUT_LIB})
+else()
+  message(STATUS "Icecast streaming disabled (libmp3lame and libshout not found)")
+endif()
 target_link_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper)
 target_link_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/lib)
 target_link_libraries(amp-hub -lpiper -lonnxruntime)
