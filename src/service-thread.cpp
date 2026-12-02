@@ -53,7 +53,7 @@ using namespace kc1fsz;
 static const char* POKE_HOST_NAME = "61057.nodes.allstarlink.org";
 static int POKE_PORT = 4570;
 
-void service_thread(Log* l, const char* version, 
+void service_thread(Log* l, const char* version, amp::StatsCounters* counters,
     copyableatomic<std::string>* pokeAddr,
     threadsafequeue2<MessageCarrier>* reqQueue) {
 
@@ -79,6 +79,10 @@ void service_thread(Log* l, const char* version,
     if (getenv("AMP_ASL_STAT_URL") != 0) {
         statsTask.configure(getenv("AMP_ASL_STAT_URL"), getenv("AMP_NODE0_NUMBER"));
     }
+    statsTask.setCounters(counters);
+    // How often the full report goes out (ASL: 60 by default, 30 at the least)
+    if (getenv("AMP_ASL_STAT_INTERVAL_SEC") != 0 && atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) >= 5)
+        statsTask.setIntervalMs(atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) * 1000);
 
     // This timer task checks for messages on the request queue 
     // and distributes them appropriately.

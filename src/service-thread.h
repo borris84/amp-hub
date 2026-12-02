@@ -23,11 +23,12 @@
 #include "kc1fsz-tools/threadsafequeue2.h"
 
 #include "Message.h"
+#include "StatsCounters.h"
 
 /**
  * @param reqQueue The queue that is used to pass requests/notifications
  * into the service thread.
  */
-void service_thread(kc1fsz::Log* l, const char* version, 
+void service_thread(kc1fsz::Log* l, const char* version, kc1fsz::amp::StatsCounters* counters,
     copyableatomic<std::string>* pokeAddr,
     kc1fsz::threadsafequeue2<kc1fsz::MessageCarrier>* reqQueue);

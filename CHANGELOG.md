@@ -24,6 +24,14 @@ Several streams at once, each kept connected quietly. Stereo places callers
 by connection order. A -0.1 dBFS limiter protects the stream from clipping. 
 Needs `libmp3lame-dev` and `libshout3-dev` to build (without them the hub still
 builds, with streaming off).
+- The stats report to ASL now has real values for everything that an ASL 
+node reports (it sent zeros before): total key-ups, TX time, kerchunks (a 
+transmission under half a second), time outs, commands run (DTMF), whether a 
+call is keyed right now and the time since the last key or unkey. A key-up and 
+an unkey are reported right away, as on ASL. The node list is kept current (it 
+used to keep showing a node after it hung up). These are counted per connection, not in 
+real time: two callers talking for 10 seconds at once count as 20 seconds. 
+`AMP_ASL_STAT_INTERVAL_SEC` sets how often the full report goes (default 180).
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
