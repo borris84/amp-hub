@@ -131,6 +131,26 @@ There are a limited number of DTMF commands supported at the moment:
 | *71      | Disconnects all outbound calls  |
 | *70      | Reports all active calls        |
 | *76      | Enter parrot mode (your connection only) |
+| *0N      | Move your connection to channel N (1 to 9) |
+| *00      | Move your connection back to the main channel |
+
+# Channels
+
+If two or more nodes want to talk for a while without tying up everyone who is 
+connected to the hub, they can move off to a channel of their own. Each node sends 
+`*0N` from its radio, where N is the channel (`*01` for channel 1, up to `*09`). 
+A node in a channel only hears (and is only heard by) the other nodes in the same 
+channel. The hub tells the node, for example, "You are now in channel 1. There is 1 other 
+node here." or "You are the only node here.", and sends `*00` to go back to the main 
+channel. A channel that nobody has talked in for 5 minutes sends everyone in it back to
+the main channel ("Channel 1 has been idle. You are now back in the main channel.").
+
+Nothing outside of the hub can tell: a node in a channel is still just connected to 
+the hub, the same as before, and nothing is reported to AllStarLink by channel. What is 
+said in a channel isn't included in the Icecast streams (only the main channel is), and
+the main channel can't hear the channels. `AMP_CHANNEL_MAX` (default 9, 0 turns channels
+off) and `AMP_CHANNEL_IDLE_SEC` (default 300, 0 means never) in `/etc/amp-hub.env` set the 
+number of channels and the idle time.
 
 
 

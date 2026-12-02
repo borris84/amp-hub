@@ -149,6 +149,17 @@ int main(int argc, const char** argv) {
     bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
     bridge10.setStats(&statsCounters);
 
+    // Channels: calls can go off to a channel of their own (DTMF *0N, *00 to come back)
+    {
+        int channelMax = 9;
+        int channelIdleSec = 300;
+        if (getenv("AMP_CHANNEL_MAX") != 0 && getenv("AMP_CHANNEL_MAX")[0] != 0)
+            channelMax = atoi(getenv("AMP_CHANNEL_MAX"));
+        if (getenv("AMP_CHANNEL_IDLE_SEC") != 0 && getenv("AMP_CHANNEL_IDLE_SEC")[0] != 0)
+            channelIdleSec = atoi(getenv("AMP_CHANNEL_IDLE_SEC"));
+        bridge10.setChannels(channelMax < 0 ? 0 : channelMax, channelIdleSec < 0 ? 0 : channelIdleSec);
+    }
+
     // What the parrot says after a recording, and how long it waits before it 
     // speaks. The file is read again when it changes.
     if (getenv("AMP_PARROT_SPEAK_DELAY_MS") != 0 && getenv("AMP_PARROT_SPEAK_DELAY_MS")[0] != 0) {

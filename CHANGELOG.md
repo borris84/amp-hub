@@ -48,6 +48,13 @@ recording goes). It no longer says "Playback". It waits `AMP_PARROT_SPEAK_DELAY_
 back): a WAV file for each transmission at the sampling rate of the caller's CODEC, named
 `YYYY-MM-DD-HH-MM-SS-NODE.wav` (the node number, or the call sign of an app). Off by 
 default: `AMP_PARROT_ARCHIVE=ON`, `AMP_PARROT_ARCHIVE_DIR` (default `/var/lib/amp-hub/archive`).
+- Channels: a node can move off to a channel of its own with DTMF `*0N` (`*00` to come 
+back) and only hear, and be heard by, the other nodes in that channel, so that a few 
+nodes can talk without tying up the main one. The hub says which channel and how many other
+nodes are there, and sends everyone in a channel that has been quiet for `AMP_CHANNEL_IDLE_SEC` 
+(default 300) back to the main channel. What is reported outside (to AllStarLink, and the 
+list of linked nodes that each node gets) doesn't change. `AMP_CHANNEL_MAX` (default 9, 0 
+is off). Icecast streams only have the main channel.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
