@@ -64,6 +64,19 @@ and kept in `AMP_SQUELCH_TRIM_FILE` (default `/var/lib/amp-hub/squelch-trim.json
 stays when the hub is restarted. The file can also be written by hand with any number of nodes,
 and is read again when it changes (a mistake in it is reported and the trims that work stay), or 
 with `squelch trim reload`.
+- Playback of sound files to the conference, like app_rpt's `rpt playback`: 
+`amp-hub-rx "rpt playback <node> [-h] <file> ..."`. The files after `-h` wait until 
+nobody is transmitting (`AMP_PLAYBACK_IDLE_MS` of quiet, default 500), the others play 
+at once, so a countdown can play right away and the announcement after it when the 
+channel is clear. The files of one command play back to back, and a lead-in of silence 
+(`AMP_PLAYBACK_LEAD_IN_MS`, default 500) is sent before audio that starts from silence so 
+slow tone decoders open in time. `.wav` (PCM 8/16/24/32-bit, float, mu-law or A-law, any 
+rate, any number of channels), `.sln48`/`.sln16`/`.sln` and the other `.slnNN` rates, 
+`.ulaw`/`.pcm` and `.alaw`, all resampled to 48 kHz with a band-limited resampler. A name 
+without an extension is looked for the way Asterisk does, and a relative one in 
+`AMP_PLAYBACK_DIR` (default `/var/lib/amp-hub/sounds`). Long files are read as they play. 
+`playback` shows what is playing and waiting, `playback stop` stops it all. The app 
+greeting file takes the same formats now.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

@@ -190,9 +190,24 @@ int main(int argc, const char** argv) {
             log.info("Squelch trim for %u node(s) from %s", (unsigned)squelchTrim.all().size(), file);
         bridge10.setSquelchTrim(&squelchTrim);
     }
+    // Sound files played to the conference (amp-hub-rx "rpt playback <node> [-h] <file> ...")
+    amp::PlaybackQueue playback(log);
+    {
+        auto env = [](const char* name) { 
+            return getenv(name) != 0 && getenv(name)[0] != 0 ? getenv(name) : nullptr; 
+        };
+        playback.setDirectory(env("AMP_PLAYBACK_DIR") ? env("AMP_PLAYBACK_DIR") : "/var/lib/amp-hub/sounds");
+        if (env("AMP_PLAYBACK_LEAD_IN_MS"))
+            playback.setLeadInMs((unsigned)std::max(0, atoi(env("AMP_PLAYBACK_LEAD_IN_MS"))));
+        if (env("AMP_PLAYBACK_IDLE_MS"))
+            playback.setIdleMs((unsigned)std::max(0, atoi(env("AMP_PLAYBACK_IDLE_MS"))));
+        playback.start();
+        bridge10.setPlayback(&playback);
+    }
     amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
         statsCounters);
     control.setSquelchTrim(&squelchTrim);
+    control.setPlayback(&playback);
     control.startFromEnv("/run/amp-hub/control.sock");
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 

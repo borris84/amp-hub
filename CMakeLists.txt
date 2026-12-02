@@ -82,6 +82,7 @@ add_executable(amp-hub
   amp-core/src/ParrotSummary.cpp
   amp-core/src/WavArchive.cpp
   amp-core/src/SquelchTrim.cpp
+  amp-core/src/PlaybackQueue.cpp
   amp-core/src/voter/VoterUtil.cpp
   amp-core/src/voter/VoterPeer.cpp
   amp-core/src/voter/LineVoter.cpp

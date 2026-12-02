@@ -213,6 +213,53 @@ The command talks to a Unix socket, `/run/amp-hub/control.sock` by default
 root and the hub's user and group can use it (`AMP_CONTROL_SOCKET_MODE=666` 
 lets any user on the machine).
 
+# Playing Sound Files
+
+Sound files can be played to everyone in the conference, like app_rpt's 
+`rpt playback`:
+
+    amp-hub-rx "rpt playback 672731 /etc/asterisk/local/net-start"
+
+(`playback 672731 ...` works too.) The file plays right away, over anyone who is 
+talking. With `-h` it is held until nobody is transmitting:
+
+    amp-hub-rx "rpt playback 672731 -h /etc/asterisk/local/id"
+
+Several files can be given, and they play one right after the other. `-h` holds the
+files after it, so a countdown can play at once and the announcement after it when
+the channel is clear:
+
+    amp-hub-rx "rpt playback 672731 countdown -h net-announcement"
+
+Once held files start they all play through, even if somebody keys up. Each 
+command is queued behind the ones before it: immediate files after the immediate 
+files of earlier commands, held files after earlier held files. An immediate file
+doesn't wait for held files that are still waiting for the channel to be clear.
+
+- **Lead-in.** When audio starts from silence the hub first sends
+  `AMP_PLAYBACK_LEAD_IN_MS` (default 500) of silence, so radios on the far end key up
+  and their tone (CTCSS/DCS) decoders open before the first word. Files that follow
+  each other don't get one.
+- **Quiet before held files.** Held files wait for `AMP_PLAYBACK_IDLE_MS` (default 500)
+  with nobody transmitting in the main channel.
+- **Formats.** `.wav` (PCM 8, 16, 24 or 32-bit, 32/64-bit float, mu-law or A-law, any
+  sample rate and number of channels), raw 16-bit signed linear `.sln48` (48 kHz), `.sln16`
+  (16 kHz), `.sln`/`.raw` (8 kHz) and the other Asterisk rates (`.sln12`, `.sln24`,
+  `.sln32`, `.sln44`, `.sln96`, `.sln192`), `.ulaw`/`.ul`/`.pcm` and `.alaw`. Everything 
+  is resampled to the hub's 48 kHz, so the full range of the file reaches the nodes that 
+  can take it, whatever their CODEC. GSM isn't supported.
+- **Names.** Without an extension the hub looks for the file the way Asterisk does, best
+  quality first: `.sln48`, `.wav`, `.sln96`, ..., `.sln16`, `.sln`, `.ulaw`, ... A name
+  that doesn't start with `/` is looked for in `AMP_PLAYBACK_DIR` (default 
+  `/var/lib/amp-hub/sounds`). If any file of a command can't be played, none of it is 
+  queued.
+- **Long files** are fine: they are read as they play.
+
+`amp-hub-rx playback` shows what is playing and waiting, and `amp-hub-rx "playback stop"`
+stops it and empties the queue. Playback goes to the main channel (not to nodes that 
+have moved to a channel of their own) and to the Icecast streams. Playback can't be used
+through a socket that any user can write to (`AMP_CONTROL_SOCKET_MODE=666`).
+
 # Archiving What Callers Send To The Parrot
 
 The hub's parrot (DTMF *76) can keep the audio that callers send to it (not what the 
