@@ -175,7 +175,13 @@ an app. A change is in effect from that node's next transmission, with no restar
 
 They are kept in `AMP_SQUELCH_TRIM_FILE` (default `/var/lib/amp-hub/squelch-trim.json`), 
 which looks like `{"trims": {"1999": 300, "W1AW": 150}}` and is written whenever a trim is
-changed, so they stay when the hub is restarted. You can also edit the file and restart the hub.
+changed, so they stay when the hub is restarted. You can also write the file yourself, with
+as many nodes as you like, and the hub reads it again (within a second) whenever it changes, 
+with no restart. If there is a mistake in the file (it isn't valid JSON, a node or a number isn't right)
+the hub says so in its log, once, and keeps using the trims it had. `amp-hub-rx "squelch trim reload"`
+reads it right away and says how many nodes it found. The hub rewrites the file when a trim is
+changed through the socket (keeping all the others), so a change that you make to the file and
+a change from the socket at the same moment can overwrite each other.
 Changes are only accepted through the socket if it isn't one that anybody on the machine can 
 write to (`AMP_CONTROL_SOCKET_MODE=666`); the trims can still be looked at. The trim is only
 exact for a node that says when it unkeys, as nodes on AllStarLink do; for one that just stops

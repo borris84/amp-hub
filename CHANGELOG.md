@@ -61,7 +61,9 @@ and when it stops sending, what is still being held is thrown away: it starts th
 and ends when it stopped, minus the tail. Set, by node number or call sign, from the control 
 socket (`amp-hub-rx "squelch trim <node> <ms>"`, in effect from the node's next transmission), 
 and kept in `AMP_SQUELCH_TRIM_FILE` (default `/var/lib/amp-hub/squelch-trim.json`) so it 
-stays when the hub is restarted.
+stays when the hub is restarted. The file can also be written by hand with any number of nodes,
+and is read again when it changes (a mistake in it is reported and the trims that work stay), or 
+with `squelch trim reload`.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
