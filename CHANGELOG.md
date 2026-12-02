@@ -44,6 +44,10 @@ makes the levels read high.
 (`AMP_PARROT_SUMMARY_FILE`: the words, the order, phrases picked at random, where the 
 recording goes). It no longer says "Playback". It waits `AMP_PARROT_SPEAK_DELAY_MS` (default
 500) after it starts transmitting before it speaks. See asl-parrot's docs/parrot-summary.md.
+- The parrot (DTMF *76) can archive the audio that callers send to it (not what it plays
+back): a WAV file for each transmission at the sampling rate of the caller's CODEC, named
+`YYYY-MM-DD-HH-MM-SS-NODE.wav` (the node number, or the call sign of an app). Off by 
+default: `AMP_PARROT_ARCHIVE=ON`, `AMP_PARROT_ARCHIVE_DIR` (default `/var/lib/amp-hub/archive`).
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

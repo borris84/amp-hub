@@ -158,6 +158,17 @@ The command talks to a Unix socket, `/run/amp-hub/control.sock` by default
 root and the hub's user and group can use it (`AMP_CONTROL_SOCKET_MODE=666` 
 lets any user on the machine).
 
+# Archiving What Callers Send To The Parrot
+
+The hub's parrot (DTMF *76) can keep the audio that callers send to it (not what the 
+parrot plays back). Set `AMP_PARROT_ARCHIVE=ON` in `/etc/amp-hub.env`. A WAV file is
+made for each transmission, in the sampling rate of the caller's CODEC (8000, 16000 
+or 48000 Hz), in the folder `AMP_PARROT_ARCHIVE_DIR` (default `/var/lib/amp-hub/archive`). 
+The files are named `YYYY-MM-DD-HH-MM-SS-NODE.wav` (local time), where NODE is the 
+caller's node number, or the call sign if the caller is an app. It is off unless you
+turn it on. Nothing deletes the files; they take about 60 MB an hour of talking at 8 kHz,
+115 MB at 16 kHz and 350 MB at 48 kHz.
+
 # Changing What The Parrot Says
 
 The hub's parrot (DTMF *76) says something about a caller's recording and then

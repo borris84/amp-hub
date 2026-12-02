@@ -11,6 +11,8 @@ RestartSec=1
 User=amp-hub
 # /run/amp-hub holds the control socket that amp-rx uses
 RuntimeDirectory=amp-hub
+# /var/lib/amp-hub, where the archive of caller audio goes if it is turned on
+StateDirectory=amp-hub
 EnvironmentFile=/etc/amp-hub.env
 ExecStart=/usr/bin/amp-hub
 WorkingDirectory=/usr/bin

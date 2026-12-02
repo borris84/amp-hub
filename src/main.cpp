@@ -158,6 +158,12 @@ int main(int argc, const char** argv) {
     }
     bridge10.setParrotSummaryFile(getenv("AMP_PARROT_SUMMARY_FILE"));
 
+    // Archive of the audio that callers send to the parrot (off unless this is on)
+    if (getenv("AMP_PARROT_ARCHIVE") != 0 && strcmp(getenv("AMP_PARROT_ARCHIVE"), "ON") == 0) {
+        bridge10.setParrotArchive(getenv("AMP_PARROT_ARCHIVE_DIR") != 0 && getenv("AMP_PARROT_ARCHIVE_DIR")[0] != 0 ?
+            getenv("AMP_PARROT_ARCHIVE_DIR") : "/var/lib/amp-hub/archive");
+    }
+
     // The socket that scripts use to ask this node questions (amp-rx)
     amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
         statsCounters);
