@@ -10,7 +10,9 @@ Ampersand peers only, intended for hub-to-hub links), Opus
 48K linear, Opus, 16K linear, G.722, 8K linear, mu-law, G.726.
 - Packet loss concealment for 48K linear.
 - App authentication (`AMP_IAX_APPAUTH=ON`) for RepeaterPhone, DVSwitch
-Mobile, etc.
+Mobile, etc. Apps whose token can't be validated are always rejected (as on 
+ASL3), and app calls are rejected when app authentication is off. 
+Unregistered nodes are still allowed with `AMP_IAX_AUTHMODE=OPEN`.
 - Optional sound file played to each app caller after a delay, like the 
 ASL3 `[allstar-public]` dialplan (`AMP_APP_GREETING_FILE`, 
 `AMP_APP_GREETING_DELAY_MS`, default 3000).
