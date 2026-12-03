@@ -377,6 +377,32 @@ gets the changes when it comes back. To start, import a hub's lists on the Lists
 its own policies. Changes made on a hub directly are replaced by amp-central's lists the
 next time it sends them, so make them in amp-central.
 
+# Nodes That Bridge Others To Us
+
+ASL nodes regularly say what they are linked to. A connected node whose list has nodes
+in it that aren't ours (this node, the other nodes on this server, and the nodes
+connected here directly) is bringing them into this node. With
+
+    AMP_BRIDGE_CHECK=ON
+    AMP_BRIDGE_GRACE_SEC=60
+
+such a node is told so, and only that node hears it; if it is still bringing them in
+`AMP_BRIDGE_GRACE_SEC` later it is dropped (if it unlinks in time, it stays). The warning
+is set per node with `AMP_BRIDGE_WARNING` (or `AMP_NODE<n>_BRIDGE_WARNING`), so it can say
+whom to contact. `$node`, `$call`, `$nodes`, `$our_node` and `$seconds` are filled in:
+
+    AMP_BRIDGE_WARNING="Attention, node $node $call. You are bridging node $nodes to $our_node. Please disconnect them within $seconds seconds to stay connected to us. To be added to our trusted list, contact N2DYI. Thank you."
+
+(numbers and call signs are read out a character at a time). `$call` comes from
+AllStarLink's list of nodes, which the hub fetches once a day while the check is on
+(`AMP_ASTDB_URL`, default `https://allmondb.allstarlink.org/`, `OFF` not to fetch; kept in
+`AMP_ASTDB_FILE`, default `/var/lib/amp-hub/astdb.txt`).
+
+Never checked: nodes on the **bridgeignore** list (trusted hubs and repeaters, kept apart
+from the allowlist: `database put bridgeignore/672731 506320 "club hub"`, or amp-central's
+Lists page), our own permanent links, trunks between hubs, and app users. A node being
+warned shows as "bridging" in `amp-hub-rx calls` and amp-central.
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:

@@ -101,6 +101,13 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- Bridging check (`AMP_BRIDGE_CHECK`, `AMP_BRIDGE_GRACE_SEC`, `AMP_BRIDGE_WARNING`): a node
+whose link list brings other nodes into ours is warned (that node only, a per-node
+template with `$node`, `$call`, `$nodes`, `$our_node`, `$seconds`) and dropped after the
+grace period unless it unlinks; the bridgeignore list, our permanent links, trunks and
+apps are exempt. Call signs from AllStarLink's node list (fetched daily).
+- The link list sent to each connection ("L") is now, as app_rpt's, the node's other
+links: not the connection itself, not another local node's calls, not channel calls.
 - RX timeout (`AMP_RX_TIMEOUT_SEC`, `AMP_RX_TIMEOUT_DROP_SEC`, `AMP_RX_TIMEOUT_MESSAGE`,
 `AMP_RX_TIMEOUT_BEEP`): a connection that transmits too long is muted both ways, told so
 (the others get a beep), told again when it stops, then unmuted; dropped if it never

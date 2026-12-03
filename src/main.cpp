@@ -71,6 +71,7 @@
 #include "CentralLink.h"
 #include "NodeDirectory.h"
 #include "NodeLists.h"
+#include "NodeDatabase.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
 
@@ -259,6 +260,11 @@ int main(int argc, const char** argv) {
     amp::NodeControl control(log, nodes[0]->number, nodes[0]->stats);
     const bool socketAllows = amp::NodeControl::modeAllowsChanges(amp::NodeControl::modeFromEnv(log));
     amp::NodeDirectory directory;
+    // AllStarLink's list of nodes (who a node belongs to), for the bridging warnings
+    amp::NodeDatabase nodeDb(log);
+    vector<string> localNodes;
+    for (const auto& n : nodes)
+        localNodes.push_back(n->number);
 
     for (auto& np : nodes) {
         HubNode& n = *np;
@@ -392,6 +398,13 @@ int main(int argc, const char** argv) {
                 msgAudio, msgText, beepAudio, beepText);
             log.info("Node %s: RX timeout %d s (dropped after %d s more)", num, limit, dropSec);
         }
+        // Nodes that bring other nodes into this one are warned, then dropped
+        if (env.str("BRIDGE_CHECK", "") == "ON") {
+            const int grace = env.getInt("BRIDGE_GRACE_SEC", 60);
+            bridge.setBridgeCheck(true, (unsigned)std::max(0, grace), env.str("BRIDGE_WARNING", ""),
+                &nodeDb, localNodes);
+            log.info("Node %s: bridging check on (dropped %d s after the warning)", num, grace);
+        }
         if (env.get("TRUNK_CHANNEL_IDLE_SEC"))
             bridge.setTrunkChannelIdleSec((unsigned)std::max(1, env.getInt("TRUNK_CHANNEL_IDLE_SEC", 60)));
         n.nodeActions = make_unique<amp::BridgeNodeActions>(bridge, n.actions);
@@ -462,6 +475,19 @@ int main(int argc, const char** argv) {
         if (env.get("ICECAST_1_HOST", false))
             log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
 #endif
+    }
+
+    // The node list is only needed (and fetched) when a node checks for bridging
+    {
+        bool any = false;
+        for (const auto& n : nodes)
+            any |= n->env.str("BRIDGE_CHECK", "") == "ON";
+        if (any) {
+            const char* url = getenv("AMP_ASTDB_URL");
+            nodeDb.start(getenv("AMP_ASTDB_FILE") && getenv("AMP_ASTDB_FILE")[0] ? getenv("AMP_ASTDB_FILE") :
+                "/var/lib/amp-hub/astdb.txt", url ? (strcmp(url, "OFF") == 0 ? "" : url) : 
+                "https://allmondb.allstarlink.org/");
+        }
     }
 
     // With several nodes the control socket's commands go to the node they name
