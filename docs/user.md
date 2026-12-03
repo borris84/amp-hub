@@ -308,8 +308,23 @@ If a node that isn't listed is sitting in a listed node's place when that node
 connects, it moves to the next free place. When the listed node goes, its place is free
 for anyone until it comes back.
 
-The setting is read when the hub starts, and only affects stereo streams (a mono stream
-has everyone in the middle anyway).
+Positions only affect stereo streams (a mono stream has everyone in the middle anyway).
+They can be changed while the hub runs, and the change is heard within 20 ms (a node
+whose fixed place goes takes the next free one):
+
+    amp-hub-rx "stream positions"               # the fixed positions
+    amp-hub-rx "stream position 506314 -25"     # move 506314 a little left
+    amp-hub-rx "stream position 506314 off"     # not fixed any more
+
+They are kept in `AMP_STREAM_POSITIONS_FILE` (default
+`/var/lib/amp-hub/stream-positions.json`, or `stream-positions-<number>.json` for the
+other nodes), which can also be written by hand and is read again within 2 seconds of a
+change:
+
+    {"positions": {"506310": -100, "506311": 100, "506315": 0}}
+
+`AMP_STREAM_POSITIONS` is only used when there is no such file yet (the first command
+writes one, and from then on the file is what counts).
 
 # RX Timeout
 
@@ -368,8 +383,13 @@ again when it changes:
 
     {"allowlist": {"506310": "spoke", "506311": "spoke"}, "denylist": {"N0CALL": "abuse"}}
 
-A call that isn't let in is refused before it is answered, and logged. Adding a node to
-the denylist doesn't drop a call that is already up (as on ASL3): drop it as well.
+A call that isn't let in is refused before it is answered, and logged. A node or app
+user that is already connected is dropped within a second when the lists stop letting
+it in (put on the denylist, or taken off the allowlist with the `allowlist` policy),
+whether the change is a command, amp-central or the file. That is only for callers that
+came in: links we made (the links file decides those), trunks between hubs and links
+between this hub's own nodes are left alone. EchoLink stations are checked against the
+EchoLink node's lists the same way.
 
 **With amp-central** the lists are kept there and are the same on every hub: an entry
 added or removed on the Lists page goes to every hub at once, and a hub that was offline

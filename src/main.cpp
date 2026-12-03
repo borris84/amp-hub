@@ -473,9 +473,20 @@ int main(int argc, const char** argv) {
             const char* v = getenv(k.c_str());
             return v;
         };
+        // Fixed stereo positions, changed while running ("stream position <node> <n>"),
+        // kept in a file (or AMP_STREAM_POSITIONS until there is one)
+        n.streams->setPositionsFile(env.str("STREAM_POSITIONS_FILE", n.index == 0 ?
+            "/var/lib/amp-hub/stream-positions.json" :
+            "/var/lib/amp-hub/stream-positions-" + n.number + ".json", false));
         if (n.streams->configureFromEnv(n.index == 0 ? "Ampersand Hub" : "Ampersand Hub " + n.number, 
-            streamEnv) > 0)
+            streamEnv) > 0) {
             bridge.setTap(n.streams->tap());
+            amp::StreamService* ss = n.streams.get();
+            n.commands->addExtension("stream",
+                "stream positions                The fixed stereo positions of the stream\n"
+                "stream position <node> <n>|off  Put a node at -100 (left) to 100 (right), or not\n",
+                [ss](const vector<string>& w, bool canChange) { return ss->positionsCommand(w, canChange); });
+        }
 #else
         if (env.get("ICECAST_1_HOST", false))
             log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
@@ -747,8 +758,20 @@ int main(int argc, const char** argv) {
         }
     );
 
+#ifdef AMP_ICECAST
+    // A stereo positions file changed by hand is read again
+    TimerTask positionsTimer(log, clock, 2, [&nodes]() {
+        for (auto& n : nodes)
+            if (n->streams)
+                n->streams->reloadPositionsIfChanged();
+    });
+#endif
+
     // Main loop        
     vector<Runnable2*> tasks2 = { &iax2Channel1, &voter19 };
+#ifdef AMP_ICECAST
+    tasks2.push_back(&positionsTimer);
+#endif
     if (echoLine)
         tasks2.push_back(echoLine.get());
     for (auto& n : nodes)

@@ -111,6 +111,11 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `libgsm1-dev` to build).
 - EchoLink calls end a transmission on a whole packet, with silence from
 the call's own encoder (a steady tone after other padding came out quiet).
+- A connected caller is dropped within a second when the allow/deny lists stop letting it
+in (callers that came in only: not our links, trunks or the hub's own nodes); EchoLink
+stations against EchoLink's lists the same way.
+- Stereo positions can change while the hub runs (`stream positions`, `stream position
+<node> <n>|off`), kept in `AMP_STREAM_POSITIONS_FILE` (read again when edited by hand).
 - App greeting words for a caller who is alone (`AMP_APP_GREETING_TEXT_ALONE`), so the
 greeting can leave the number out or say "you are the only one connected". `$links`
 counts the stations on another node of this hub that is linked (ex: EchoLink's) instead
