@@ -101,6 +101,11 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- RX timeout (`AMP_RX_TIMEOUT_SEC`, `AMP_RX_TIMEOUT_DROP_SEC`, `AMP_RX_TIMEOUT_MESSAGE`,
+`AMP_RX_TIMEOUT_BEEP`): a connection that transmits too long is muted both ways, told so
+(the others get a beep), told again when it stops, then unmuted; dropped if it never
+stops. Trunks are exempt. Counted as time-outs in the stats.
+- Fixed a crash in the jitter buffer when every frame waiting in it had arrived too late.
 - Allow and deny lists per node, with ASL3's `database put/del/get/show/deltree
 allowlist/<node>` commands (so allmon3's menu works), kept in `AMP_LISTS_FILE`, and two
 policies: `AMP_NODE_POLICY` and `AMP_APP_POLICY` (`open` or `allowlist`). Node numbers

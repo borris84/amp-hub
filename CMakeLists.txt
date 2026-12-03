@@ -71,6 +71,7 @@ add_executable(amp-hub
   amp-core/src/NodeLists.cpp
   amp-core/src/BridgeLinks.cpp
   amp-core/src/BridgeTrunks.cpp
+  amp-core/src/BridgeRxTimeout.cpp
   amp-core/src/LinksFile.cpp
   amp-core/src/HubActions.cpp
   amp-core/src/AmiServer.cpp

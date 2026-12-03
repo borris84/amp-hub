@@ -364,6 +364,34 @@ int main(int argc, const char** argv) {
                 (unsigned)n.lists.get("allowlist").size(), (unsigned)n.lists.get("denylist").size());
             bridge.setLists(&n.lists);
         }
+        // RX timeout: a connection that transmits too long is muted until it stops.
+        // The message and the beep are each a sound file or words to speak.
+        if (env.getInt("RX_TIMEOUT_SEC", 0) > 0) {
+            auto sound = [&log, num](const char* value, vector<PCM16Frame>& frames, string& text) {
+                if (!value)
+                    return;
+                const string v = value;
+                string err;
+                if (amp::AudioFileReader::isSupportedName(v) || v.rfind('/', 0) == 0) {
+                    const string path = amp::AudioFileReader::resolve(v, err);
+                    if (!path.empty() && amp::loadAudioFile48K(path.c_str(), frames, err))
+                        return;
+                    log.error("Node %s: RX timeout sound %s not used: %s", num, value, err.c_str());
+                    frames.clear();
+                    return;
+                }
+                text = v;
+            };
+            vector<PCM16Frame> msgAudio, beepAudio;
+            string msgText, beepText;
+            sound(env.get("RX_TIMEOUT_MESSAGE"), msgAudio, msgText);
+            sound(env.get("RX_TIMEOUT_BEEP"), beepAudio, beepText);
+            const int limit = env.getInt("RX_TIMEOUT_SEC", 0);
+            const int dropSec = env.getInt("RX_TIMEOUT_DROP_SEC", 600);
+            bridge.setRxTimeout((unsigned)limit, (unsigned)std::max(0, dropSec), 
+                msgAudio, msgText, beepAudio, beepText);
+            log.info("Node %s: RX timeout %d s (dropped after %d s more)", num, limit, dropSec);
+        }
         if (env.get("TRUNK_CHANNEL_IDLE_SEC"))
             bridge.setTrunkChannelIdleSec((unsigned)std::max(1, env.getInt("TRUNK_CHANNEL_IDLE_SEC", 60)));
         n.nodeActions = make_unique<amp::BridgeNodeActions>(bridge, n.actions);

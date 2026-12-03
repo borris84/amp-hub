@@ -310,6 +310,35 @@ for anyone until it comes back.
 The setting is read when the hub starts, and only affects stereo streams (a mono stream
 has everyone in the middle anyway).
 
+# RX Timeout
+
+A connection that transmits for too long (a stuck key, a phone in a pocket) can be
+muted until it stops:
+
+    AMP_RX_TIMEOUT_SEC=180          # the limit (0 or unset: off)
+    AMP_RX_TIMEOUT_DROP_SEC=600     # still transmitting this long after: dropped
+
+When a node or app user transmits for longer than the limit:
+
+1. Its call is muted both ways: nobody hears it, and it hears nothing but its own messages.
+2. It gets the timeout message, and everyone else in its channel gets a short beep.
+3. When it stops transmitting it gets the message again (a half-duplex node couldn't
+   hear it the first time), and once that has played it is unmuted.
+4. If it is still transmitting `AMP_RX_TIMEOUT_DROP_SEC` after it was muted, it is
+   dropped.
+
+The message and the beep can each be words to speak or a sound file:
+
+    AMP_RX_TIMEOUT_MESSAGE="Your transmission timed out. Please check your radio."
+    AMP_RX_TIMEOUT_BEEP=/var/lib/amp-hub/sounds/timeout-beep.wav
+
+(default: "Your transmission timed out." and a short 1 kHz tone). Time-outs are counted
+in the AllStarLink stats, and a muted call shows as "timed out" in `amp-hub-rx calls` and
+amp-central. Trunk calls between hubs never time out: on a spoke, set the limit there so
+the spoke times out its own nodes; on a core it covers only what is connected to the core
+itself (app users, nodes), not the spokes. Each node can have its own settings
+(`AMP_NODE<n>_RX_TIMEOUT_SEC` and so on).
+
 # Allow And Deny Lists
 
 Each node has an **allowlist** and a **denylist**, used the way ASL3 uses them, and two
