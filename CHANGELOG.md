@@ -111,6 +111,8 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `libgsm1-dev` to build).
 - EchoLink calls end a transmission on a whole packet, with silence from
 the call's own encoder (a steady tone after other padding came out quiet).
+- The hub's own nodes always get through each other's allow/deny lists (so EchoLink's
+node can have an allowlist for stations and still be linked to the conference).
 - A node on the same port can be linked by its number alone (`ilink 13 1999`): it is
 dialed over the loopback.
 - Bridging check (`AMP_BRIDGE_CHECK`, `AMP_BRIDGE_GRACE_SEC`, `AMP_BRIDGE_WARNING`): a node

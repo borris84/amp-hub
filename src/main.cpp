@@ -609,6 +609,12 @@ int main(int argc, const char** argv) {
         iax2Channel1.setNodeLine(n->number, n->lineId);
     // Each node's allow/deny lists decide who may connect to it
     iax2Channel1.setAdmission([&nodes](const string& localNode, bool app, const string& who, string& why) {
+        // (this hub's own nodes, linked to each other: ex: EchoLink's node, whose
+        // lists are for EchoLink stations)
+        if (!app)
+            for (const auto& n : nodes)
+                if (n->number == who)
+                    return true;
         for (const auto& n : nodes)
             if (n->number == localNode)
                 return n->lists.admits(app, who, why);

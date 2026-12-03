@@ -435,7 +435,10 @@ The settings (the call sign and password are the ones EchoLink validated for you
   EchoLink's own software checks), that the private node's allow/deny lists let in (by
   its node number or its call sign: `database put denylist/1999 3123456 ...` or
   `database put denylist/1999 N0CALL ...`), while there is room. A station that is
-  refused for lack of room is told why.
+  refused for lack of room is told why. These lists are EchoLink's own (the private
+  node's file, `AMP_NODE1_LISTS_FILE`, and its policy, `AMP_NODE1_NODE_POLICY`): your
+  conference node's lists are for its IAX callers, and the hub's own nodes always get
+  through each other's lists (the link to the conference).
 - **Node numbers:** a station is a call to the private node numbered 3 and its EchoLink
   number in 6 digits, as on ASL: EchoLink 12345 is 3012345 (in `calls`, allmon3 and
   amp-central). `ilink 3 3012345` (or DTMF `*33012345`) on the private node connects to a
