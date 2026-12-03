@@ -101,6 +101,9 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- Fixed stereo positions in the Icecast streams for chosen nodes (`AMP_STREAM_POSITIONS`,
+ex: each spoke of a core hub always in the same place). Other nodes take the next free
+place in the usual order and stay clear of the fixed ones.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

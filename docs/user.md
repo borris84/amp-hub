@@ -234,6 +234,39 @@ channel hears everyone else in it and nobody hears themselves. Use the same
   `AMP_TRUNK_SPOKES`. A hub that has a trunk link is a spoke, and won't act as a core 
   as well, so the trunks can't make a loop.
 
+# Fixed Stereo Positions In The Stream
+
+In a stereo Icecast stream each caller is placed by when it connected: the first in the
+centre, then hard left, hard right, half left, half right, a third left, and so on (a
+place that is freed is taken by the next node to connect). `AMP_STREAM_POSITIONS` puts
+chosen nodes in a place of their own, always. On a core hub with six spokes, for example:
+
+    AMP_STREAM_POSITIONS=506310:-100,506311:100,506315:0,506312:-50,506313:50,506314:25
+
+| Node   | Position | What the listener hears |
+|--------|----------|--------------------------|
+| 506310 | -100     | hard left |
+| 506312 | -50      | half left (the right side about 7.7 dB down) |
+| 506315 | 0        | the centre |
+| 506314 | 25       | a little right (the left side about 3.5 dB down) |
+| 506313 | 50       | half right |
+| 506311 | 100      | hard right |
+
+Positions go from -100 (hard left) to 100 (hard right); the level is the same wherever a
+node is placed. A spoke is one call to the core, so everyone on that spoke is heard at
+the spoke's place.
+
+Nodes that aren't listed (callers connected to the core itself, sound file playback)
+take the next free place in the usual order, skipping the places that listed nodes are
+using. In the example, while 506315 is connected the first such node doesn't get the
+centre: it goes hard left, unless 506310 is connected too, and so on down the order.
+If a node that isn't listed is sitting in a listed node's place when that node
+connects, it moves to the next free place. When the listed node goes, its place is free
+for anyone until it comes back.
+
+The setting is read when the hub starts, and only affects stereo streams (a mono stream
+has everyone in the middle anyway).
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:
