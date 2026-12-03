@@ -127,8 +127,10 @@ There are a limited number of DTMF commands supported at the moment:
 
 | DTMF     | Function                        |
 |----------|---------------------------------|
-| *3nnnnn  | Calls a specific node           |
-| *71      | Disconnects all outbound calls  |
+| *1nnnnn  | Disconnects a node              |
+| *2nnnnn  | Connects to a node in monitor mode (we hear it, it doesn't hear us) |
+| *3nnnnn  | Connects to a node (transceive) |
+| *71      | Disconnects everything except the permanent links |
 | *70      | Reports all active calls        |
 | *76      | Enter parrot mode (your connection only) |
 | *0N      | Move your connection to channel N (1 to 9) |
@@ -188,6 +190,92 @@ exact for a node that says when it unkeys, as nodes on AllStarLink do; for one t
 sending, up to about 60 ms of its tail gets through. What the node sent is still what is
 counted in the statistics and kept in the archive (the trim only changes what the other
 nodes hear).
+
+`*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
+`AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
+
+# Links To Other Nodes
+
+The hub can connect out to other nodes, with app_rpt's `ilink` functions:
+
+    amp-hub-rx "rpt cmd 672731 ilink 3 2000"       # connect to 2000
+    amp-hub-rx "rpt cmd 672731 ilink 2 2000"       # monitor 2000 (it doesn't hear the hub)
+    amp-hub-rx "rpt cmd 672731 ilink 1 2000"       # disconnect 2000
+    amp-hub-rx "rpt cmd 672731 ilink 13 2000"      # a permanent link to 2000
+    amp-hub-rx "rpt cmd 672731 ilink 11 2000"      # 2000 isn't permanent any more (and is dropped)
+    amp-hub-rx "rpt cmd 672731 ilink 6 0"          # disconnect everything but the permanent links
+    amp-hub-rx "rpt fun 672731 *32000"             # the same as pressing *32000
+
+| ilink | Function |
+|-------|----------|
+| 1     | Disconnect a node |
+| 2     | Connect in monitor mode |
+| 3     | Connect (transceive) |
+| 6     | Disconnect everything except the permanent links (callers too, as app_rpt does) |
+| 8     | Connect in local monitor mode (the same as 2 on a hub, which has no local radio) |
+| 11, 12, 13, 18 | The permanent forms of 1, 2, 3 and 8 |
+
+Connecting to a node that is already connected only changes its mode. Instead of a
+node number, the target can be given in full (`iax:user@host:port/node,secret`), for a
+node that isn't to be looked up in AllStarLink's DNS.
+
+**Permanent links** are kept in `AMP_LINKS_FILE` (default `/var/lib/amp-hub/links.json`).
+They are dialed when the hub starts and dialed again when they drop, after 5 seconds and
+then less and less often (up to a minute apart). The file can be written by hand (it is
+read again when it changes, and a mistake in it is reported and leaves the links as they 
+were):
+
+    {"links": [
+      {"node": "506310", "mode": "T", "trunk": true},
+      {"node": "2000", "mode": "R", "target": "iax:radio@hub2.example.com:4569/2000,NONE"}
+    ]}
+
+`mode` is `T` (transceive) or `R` (monitor). `trunk` marks a link to another Ampersand
+hub; it is kept for the channels that will be shared between hubs (it changes nothing
+yet). `amp-hub-rx links` shows the permanent links and whether each one is up. When a
+node that the hub is linked to restarts, the hub finds out at once (the node says it
+doesn't know the call) and dials again, rather than waiting a minute for the call to
+time out.
+
+Other commands for the calls:
+
+    amp-hub-rx calls                       # every call: mode, channel, keyed, address, times
+    amp-hub-rx "call drop 2000"            # drop a node (or a call sign)
+    amp-hub-rx "call channel 2000 3"       # move a node to channel 3 (0: the main channel)
+    amp-hub-rx "rpt lstats 672731"         # app_rpt's list of connections
+    amp-hub-rx "rpt nodes 672731"          # the connected nodes
+
+The hub's own commands (`calls`, `call ...`, `links`, `playback ...`, `squelch trim ...`)
+also work with `rpt` in front, for tools that only let `rpt` commands through.
+
+# Allmon3 (AMI)
+
+The hub can answer the Asterisk Manager Interface the way an ASL3 node does, enough for
+an unmodified allmon3 to show who is connected and who is talking, and to connect and 
+disconnect nodes. It is off unless `AMP_AMI_USERS_FILE` names a file of users:
+
+    {"users": [
+      {"username": "allmon", "secret": "a long secret", "permit": ["192.168.1.10"]},
+      {"username": "viewer", "secret": "another", "write": false}
+    ]}
+
+`permit` lists the addresses (or IPv4 networks, ex: `10.0.0.0/8`) that the user may connect
+from (anywhere when it isn't there). `"write": false` lets a user look but not change 
+anything. `AMP_AMI_BIND` is where it listens (default `127.0.0.1:5038`; use 
+`0.0.0.0:5038` for an allmon3 on another machine, and keep the port behind a firewall: 
+like Asterisk's, the protocol isn't encrypted).
+
+In allmon3's `allmon3.ini` the hub is set up like any node:
+
+    [672731]
+    host=hub.example.com
+    port=5038
+    user=allmon
+    pass=a long secret
+
+What it answers: `Login`, `Logoff`, `Ping`, `Command` (any `amp-hub-rx` command,
+plus `core show version` and `core show uptime`), and `RptStatus` with `XStat` and
+`SawStat`. There are no events.
 
 # Asking The Hub Questions From A Script
 

@@ -61,6 +61,10 @@
 #include "IAX2Util.h"
 #include "AppAuthValidatorCurl.h"
 #include "AudioFile.h"
+#include "LinksFile.h"
+#include "HubActions.h"
+#include "BridgeNodeActions.h"
+#include "AmiServer.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -81,6 +85,8 @@ static const char* VERSION = "20260404.0";
 static amp::StatsCounters statsCounters;
 // The squelch trim of each node (how much of the end of its transmissions is cut off)
 static amp::SquelchTrim squelchTrim;
+// The permanent links (app_rpt ilink 12/13/18)
+static amp::LinksFile linksFile;
 static const char* PUBLIC_USER = "radio";
 
 static void sigHandler(int sig);
@@ -208,7 +214,50 @@ int main(int argc, const char** argv) {
         statsCounters);
     control.setSquelchTrim(&squelchTrim);
     control.setPlayback(&playback);
+
+    // Links to other nodes (ilink, DTMF *1/*2/*3) and the work that the control
+    // socket and AMI hand to this thread
+    amp::HubActions hubActions;
+    bridge10.setActions(&hubActions);
+    {
+        const char* file = getenv("AMP_LINKS_FILE") != 0 && getenv("AMP_LINKS_FILE")[0] != 0 ?
+            getenv("AMP_LINKS_FILE") : "/var/lib/amp-hub/links.json";
+        std::string err;
+        if (!linksFile.load(file, err))
+            log.error("Links file not loaded: %s", err.c_str());
+        else if (!linksFile.all().empty())
+            log.info("%u permanent link(s) from %s", (unsigned)linksFile.all().size(), file);
+        bridge10.setLinks(&linksFile);
+        if (getenv("AMP_DTMF_LINK_NODES") != 0 && getenv("AMP_DTMF_LINK_NODES")[0] != 0) {
+            std::vector<std::string> nodes;
+            std::string s = getenv("AMP_DTMF_LINK_NODES"), t;
+            for (char c : s + ",") {
+                if (c == ',' || c == ' ') { if (!t.empty()) nodes.push_back(t); t.clear(); }
+                else t += c;
+            }
+            bridge10.setDtmfLinkNodes(nodes);
+            log.info("DTMF link functions only for %u node(s)", (unsigned)nodes.size());
+        }
+    }
+    amp::BridgeNodeActions nodeActions(bridge10, hubActions);
+    control.setActions(&nodeActions);
+    control.setVersion(std::string("Ampersand amp-hub ") + VERSION);
     control.startFromEnv("/run/amp-hub/control.sock");
+
+    // The Asterisk Manager Interface (for allmon3), when there are users for it
+    std::unique_ptr<amp::AmiServer> ami;
+    if (getenv("AMP_AMI_USERS_FILE") != 0 && getenv("AMP_AMI_USERS_FILE")[0] != 0) {
+        ami = std::make_unique<amp::AmiServer>(log, control.commands(), statsCounters,
+            getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "");
+        const std::string bind = getenv("AMP_AMI_BIND") != 0 && getenv("AMP_AMI_BIND")[0] != 0 ?
+            getenv("AMP_AMI_BIND") : "127.0.0.1:5038";
+        std::string err;
+        if (!ami->loadUsers(getenv("AMP_AMI_USERS_FILE"), err) || !ami->start(bind, err)) {
+            log.error("AMI not started: %s", err.c_str());
+            ami.reset();
+        } else
+            log.info("AMI on %s", bind.c_str());
+    }
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 
     // Icecast streams (AMP_ICECAST_<n>_*), if any are configured

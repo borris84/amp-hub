@@ -77,6 +77,19 @@ without an extension is looked for the way Asterisk does, and a relative one in
 `AMP_PLAYBACK_DIR` (default `/var/lib/amp-hub/sounds`). Long files are read as they play. 
 `playback` shows what is playing and waiting, `playback stop` stops it all. The app 
 greeting file takes the same formats now.
+- Links to other nodes with app_rpt's ilink functions (`amp-hub-rx "rpt cmd <node> ilink
+<n> <node>"`: 1, 2, 3, 6, 8 and the permanent 11, 12, 13, 18), `rpt fun`, and DTMF `*1`, `*2`, 
+`*3`, `*71`. Monitor links hear the hub's nodes but aren't heard. Permanent links are kept in
+`AMP_LINKS_FILE` (hand-editable, read again when it changes), dialed at startup and dialed
+again when they drop. A `trunk` flag marks links to other Ampersand hubs for later.
+`AMP_DTMF_LINK_NODES` limits who may use the DTMF link functions. `*71` now leaves the 
+permanent links up.
+- IAX2: a frame for a call that we don't have gets INVAL back, and INVAL ends a call, as in
+Asterisk. A node that restarts is noticed at once instead of after a minute.
+- `calls`, `call drop <node>`, `call channel <node> <n>`, `links`, `rpt lstats`, `rpt nodes`,
+`core show version`, `core show uptime`; the hub's commands also work with `rpt` in front.
+- AMI for allmon3 (`AMP_AMI_USERS_FILE`, `AMP_AMI_BIND`): Login, Command, RptStatus XStat
+and SawStat, answered as ASL3 does. Users can be limited to addresses and to looking.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25
