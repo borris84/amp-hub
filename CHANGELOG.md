@@ -90,6 +90,11 @@ Asterisk. A node that restarts is noticed at once instead of after a minute.
 `core show version`, `core show uptime`; the hub's commands also work with `rpt` in front.
 - AMI for allmon3 (`AMP_AMI_USERS_FILE`, `AMP_AMI_BIND`): Login, Command, RptStatus XStat
 and SawStat, answered as ASL3 does. Users can be limited to addresses and to looking.
+- Central management: the hub dials out to amp-central (`AMP_CENTRAL_URL`, 
+`AMP_CENTRAL_TOKEN`) over a WebSocket, sends its status when it changes and runs the
+commands sent from the page. `AMP_CENTRAL_WRITE=OFF` makes it look-only. Needs a libcurl
+with WebSocket support (Debian 13's has it).
+- Status of each call now includes its talker ID.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

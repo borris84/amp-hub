@@ -65,6 +65,7 @@
 #include "HubActions.h"
 #include "BridgeNodeActions.h"
 #include "AmiServer.h"
+#include "CentralLink.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -257,6 +258,20 @@ int main(int argc, const char** argv) {
             ami.reset();
         } else
             log.info("AMI on %s", bind.c_str());
+    }
+
+    // The central management server (amp-central), if there is one
+    std::unique_ptr<amp::CentralLink> central;
+    if (getenv("AMP_CENTRAL_URL") != 0 && getenv("AMP_CENTRAL_URL")[0] != 0) {
+        auto env = [](const char* n) { return std::string(getenv(n) ? getenv(n) : ""); };
+        central = std::make_unique<amp::CentralLink>(log, control.commands(), statsCounters,
+            env("AMP_NODE0_NUMBER"), std::string("Ampersand amp-hub ") + VERSION);
+        std::string err;
+        if (!central->start(env("AMP_CENTRAL_URL"), env("AMP_CENTRAL_TOKEN"), env("AMP_CENTRAL_CA_FILE"),
+            env("AMP_CENTRAL_WRITE") != "OFF", err)) {
+            log.error("Central link not started: %s", err.c_str());
+            central.reset();
+        }
     }
     bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 

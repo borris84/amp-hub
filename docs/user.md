@@ -277,6 +277,22 @@ What it answers: `Login`, `Logoff`, `Ping`, `Command` (any `amp-hub-rx` command,
 plus `core show version` and `core show uptime`), and `RptStatus` with `XStat` and
 `SawStat`. There are no events.
 
+# Central Management (amp-central)
+
+Several hubs can be watched and run from one web page, amp-central, which runs on a
+server of its own (see the amp-central README). The hub dials out to it, so nothing has
+to be opened on the hub:
+
+    AMP_CENTRAL_URL=wss://central.example.com/hub
+    AMP_CENTRAL_TOKEN=<the token that "amp_central hubadd" printed>
+
+The hub sends who is connected (and who is talking) whenever it changes, and runs the
+commands that people send from the page (the same commands as `amp-hub-rx`; the server
+decides who may send which). The connection is dialed again when it drops.
+`AMP_CENTRAL_WRITE=OFF` lets the server look but not change anything. The server's
+certificate is checked against the system's certificate authorities, or against
+`AMP_CENTRAL_CA_FILE`.
+
 # Asking The Hub Questions From A Script
 
 Scripts on the same machine can ask the hub what it is doing, the same way
