@@ -109,6 +109,8 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `AMP_ECHOLINK_MAX`; connecting out with `ilink 3 3<number>`; chat between stations and
 `echolink chat`; `echolink` status, find, connect and drop commands. GSM codec (libgsm:
 `libgsm1-dev` to build).
+- EchoLink calls end a transmission on a whole packet, with silence from
+the call's own encoder (a steady tone after other padding came out quiet).
 - A node on the same port can be linked by its number alone (`ilink 13 1999`): it is
 dialed over the loopback.
 - Bridging check (`AMP_BRIDGE_CHECK`, `AMP_BRIDGE_GRACE_SEC`, `AMP_BRIDGE_WARNING`): a node

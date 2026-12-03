@@ -425,8 +425,8 @@ The settings (the call sign and password are the ones EchoLink validated for you
 
 - **The firewall:** UDP 5198 and 5199 in (`AMP_ECHOLINK_PORT`, the control port is the
   next one), and TCP 5200 out to the directory. EchoLink's ports are fixed, so **one IP
-  address can have only one EchoLink station**. thebridge on the same address owns
-  them: connect the hub to it over its RTP (TLB) port instead.
+  address can have only one EchoLink station**: a hub and thebridge each need an
+  address of their own.
 - **The directory:** the hub logs in every 6 minutes, ONLINE, or BUSY when all
   `AMP_ECHOLINK_MAX` connections are in use, with `[connected/max]` after the location.
   It fetches the list of stations every 10 minutes (`AMP_ECHOLINK_LIST_SEC`) from
