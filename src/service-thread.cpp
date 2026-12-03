@@ -32,6 +32,7 @@
 
 #include <iostream>
 #include <cmath> 
+#include <memory>
 #include <queue>
 
 #include "kc1fsz-tools/Log.h"
@@ -53,7 +54,7 @@ using namespace kc1fsz;
 static const char* POKE_HOST_NAME = "61057.nodes.allstarlink.org";
 static int POKE_PORT = 4570;
 
-void service_thread(Log* l, const char* version, amp::StatsCounters* counters,
+void service_thread(Log* l, const char* version, const std::vector<ServiceNode>* nodes,
     copyableatomic<std::string>* pokeAddr,
     threadsafequeue2<MessageCarrier>* reqQueue) {
 
@@ -69,30 +70,37 @@ void service_thread(Log* l, const char* version, amp::StatsCounters* counters,
     // All of this stuff lowers the priority of the service thread
     amp::lowerThreadPriority();
 
-    RegisterTask registerTask(log, clock);
-    if (getenv("AMP_ASL_REG_URL") != 0) {
-        registerTask.configure(getenv("AMP_ASL_REG_URL"), getenv("AMP_NODE0_NUMBER"), 
-            getenv("AMP_NODE0_PASSWORD"), atoi(getenv("AMP_IAX_PORT")));
+    // Each node is registered, and reported to the stats server, on its own
+    std::vector<std::unique_ptr<RegisterTask>> registerTasks;
+    std::vector<std::unique_ptr<StatsTask>> statsTasks;
+    for (const auto& n : *nodes) {
+        auto reg = std::make_unique<RegisterTask>(log, clock);
+        if (getenv("AMP_ASL_REG_URL") != 0)
+            reg->configure(getenv("AMP_ASL_REG_URL"), n.number.c_str(), n.password.c_str(), 
+                atoi(getenv("AMP_IAX_PORT")));
+        registerTasks.push_back(std::move(reg));
+        auto stats = std::make_unique<StatsTask>(log, clock, version);
+        if (getenv("AMP_ASL_STAT_URL") != 0)
+            stats->configure(getenv("AMP_ASL_STAT_URL"), n.number.c_str());
+        stats->setCounters(n.counters);
+        // How often the full report goes out (ASL: 60 by default, 30 at the least)
+        if (getenv("AMP_ASL_STAT_INTERVAL_SEC") != 0 && atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) >= 5)
+            stats->setIntervalMs(atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) * 1000);
+        statsTasks.push_back(std::move(stats));
     }
-
-    StatsTask statsTask(log, clock, version);
-    if (getenv("AMP_ASL_STAT_URL") != 0) {
-        statsTask.configure(getenv("AMP_ASL_STAT_URL"), getenv("AMP_NODE0_NUMBER"));
-    }
-    statsTask.setCounters(counters);
-    // How often the full report goes out (ASL: 60 by default, 30 at the least)
-    if (getenv("AMP_ASL_STAT_INTERVAL_SEC") != 0 && atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) >= 5)
-        statsTask.setIntervalMs(atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) * 1000);
 
     // This timer task checks for messages on the request queue 
     // and distributes them appropriately.
     TimerTask timer2(log, clock, 5, 
-        [&log, reqQueue, &statsTask]() {
+        [&log, reqQueue, &statsTasks, nodes]() {
             MessageCarrier msg;
             if (reqQueue->try_pop(msg, 10)) {
-                // The node list for stats reporting
-                if (msg.isSignal(Message::SignalType::LINK_REPORT))
-                    statsTask.setNodeList((const char*)msg.body());
+                // The node list for stats reporting, from the node's Bridge
+                if (msg.isSignal(Message::SignalType::LINK_REPORT)) {
+                    for (size_t i = 0; i < nodes->size(); i++)
+                        if ((*nodes)[i].lineId == msg.getSourceBusId())
+                            statsTasks[i]->setNodeList((const char*)msg.body());
+                }
             }
         }
     );
@@ -125,6 +133,10 @@ void service_thread(Log* l, const char* version, amp::StatsCounters* counters,
     );
 
     // Main loop        
-    Runnable2* tasks2[] = { &registerTask, &timer1, &timer2, &statsTask };
-    EventLoop::run(log, clock, 0, 0, tasks2, std::size(tasks2));
+    std::vector<Runnable2*> tasks2 = { &timer1, &timer2 };
+    for (auto& t : registerTasks)
+        tasks2.push_back(t.get());
+    for (auto& t : statsTasks)
+        tasks2.push_back(t.get());
+    EventLoop::run(log, clock, 0, 0, tasks2.data(), tasks2.size());
 }

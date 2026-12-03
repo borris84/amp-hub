@@ -27,6 +27,9 @@
 #include <queue>
 #include <thread>
 #include <memory>
+#include <new>
+#include <string>
+#include <vector>
 
 // 3rd party
 #include <curl/curl.h>
@@ -66,6 +69,9 @@
 #include "BridgeNodeActions.h"
 #include "AmiServer.h"
 #include "CentralLink.h"
+#include "NodeDirectory.h"
+#include "PlaybackQueue.h"
+#include "SquelchTrim.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -82,21 +88,79 @@ using namespace std;
 using namespace kc1fsz;
 
 static const char* VERSION = "20260404.0";
-// What is reported to the ASL stats server (shared with the service thread)
-static amp::StatsCounters statsCounters;
-// The squelch trim of each node (how much of the end of its transmissions is cut off)
-static amp::SquelchTrim squelchTrim;
-// The permanent links (app_rpt ilink 12/13/18)
-static amp::LinksFile linksFile;
 static const char* PUBLIC_USER = "radio";
+// Up to this many nodes share the IAX port (AMP_NODE0_*, AMP_NODE1_*, ...)
+static const unsigned MAX_NODES = 8;
+// The Bridge of node 0 is LINE_ID_BRIDGE; the others are this + their index
+static const unsigned LINE_ID_BRIDGE_N = 40;
 
 static void sigHandler(int sig);
 
-// This variable controls the maximum number of calls that the hub can accept.
-static amp::BridgeCall bridgeCallSpace[MAX_CALLS];
 static LineIAX2::Call iax2CallSpace[MAX_CALLS];
-// Optional audio played to app callers (loaded once at startup)
-static std::vector<PCM16Frame> appGreetingAudio;
+
+/**
+ * A node's settings: AMP_NODE<n>_<name>, or AMP_<name> (for node 0 always, and
+ * for the other nodes when the setting can be shared).
+ */
+struct NodeEnv {
+    unsigned index;
+    const char* get(const char* name, bool shared = true) const {
+        const string k = "AMP_NODE" + to_string(index) + "_" + name;
+        const char* v = getenv(k.c_str());
+        if (v && v[0])
+            return v;
+        if (index == 0 || shared) {
+            const string g = string("AMP_") + name;
+            v = getenv(g.c_str());
+            if (v && v[0])
+                return v;
+        }
+        return nullptr;
+    }
+    string str(const char* name, const string& def, bool shared = true) const {
+        const char* v = get(name, shared);
+        return v ? string(v) : def;
+    }
+    int getInt(const char* name, int def, bool shared = true) const {
+        const char* v = get(name, shared);
+        return v ? atoi(v) : def;
+    }
+};
+
+static vector<string> splitList(const string& s) {
+    vector<string> out;
+    string t;
+    for (char c : s + ",") {
+        if (c == ',' || c == ' ') { if (!t.empty()) out.push_back(t); t.clear(); }
+        else t += c;
+    }
+    return out;
+}
+
+/** Everything that one node has of its own. */
+struct HubNode {
+    unsigned index = 0;
+    NodeEnv env;
+    string number;
+    unsigned lineId = 0;
+    amp::StatsCounters stats;
+    amp::SquelchTrim trims;
+    amp::LinksFile links;
+    // (lives as long as the program)
+    amp::BridgeCall* callSpace = nullptr;
+    unique_ptr<amp::Bridge> bridge;
+    unique_ptr<amp::PlaybackQueue> playback;
+    amp::HubActions actions;
+    unique_ptr<amp::BridgeNodeActions> nodeActions;
+    // Nodes after the first have their own commands (the first's are the control socket's)
+    unique_ptr<amp::NodeCommands> ownCommands;
+    amp::NodeCommands* commands = nullptr;
+    vector<PCM16Frame> appGreeting;
+#ifdef AMP_ICECAST
+    unique_ptr<amp::StreamService> streams;
+#endif
+    unique_ptr<amp::CentralLink> central;
+};
 
 int main(int argc, const char** argv) {
 
@@ -119,6 +183,37 @@ int main(int argc, const char** argv) {
         return -1;
     }
 
+    // The nodes: AMP_NODE0_NUMBER, and AMP_NODE1_NUMBER ... for more on the same port
+    vector<unique_ptr<HubNode>> nodes;
+    for (unsigned i = 0; i < MAX_NODES; i++) {
+        NodeEnv env { i };
+        const char* number = env.get("NUMBER", false);
+        if (!number || !number[0]) {
+            if (i == 0) {
+                log.error("AMP_NODE0_NUMBER is required");
+                return -1;
+            }
+            continue;
+        }
+        auto n = make_unique<HubNode>();
+        n->index = i;
+        n->env = env;
+        n->number = number;
+        n->lineId = (i == 0) ? LINE_ID_BRIDGE : LINE_ID_BRIDGE_N + i;
+        for (const auto& o : nodes)
+            if (o->number == n->number) {
+                log.error("Node %s is configured twice (AMP_NODE%u_NUMBER)", number, i);
+                return -1;
+            }
+        nodes.push_back(std::move(n));
+    }
+    if (nodes.size() > 1) {
+        string list;
+        for (const auto& n : nodes)
+            list += (list.empty() ? "" : ", ") + n->number;
+        log.info("%u nodes on one port: %s", (unsigned)nodes.size(), list.c_str());
+    }
+
     // This is a shared string that is used to pass the poke address from
     // the service thread to the main thread.
     copyableatomic<std::string> pokeAddr;
@@ -133,9 +228,18 @@ int main(int argc, const char** argv) {
     QueueConsumer serviceThreadReqQueueConsumer(serviceThreadReqQueue);
     router.addRoute(&serviceThreadReqQueueConsumer, LINE_ID_STATS);
 
-    // Get the service thread running. This handles registration,
-    // status, and the monitor.
-    std::thread serviceThread(service_thread, &log, VERSION, &statsCounters, &pokeAddr, 
+    // Get the service thread running. This handles registration and the stats
+    // of every node.
+    static vector<ServiceNode> serviceNodes;
+    for (auto& n : nodes) {
+        ServiceNode s;
+        s.number = n->number;
+        s.password = n->env.str("PASSWORD", "", false);
+        s.lineId = n->lineId;
+        s.counters = &n->stats;
+        serviceNodes.push_back(s);
+    }
+    std::thread serviceThread(service_thread, &log, VERSION, &serviceNodes, &pokeAddr, 
         &serviceThreadReqQueue);
 
     // Setup a background thread to do TTS. 
@@ -147,110 +251,168 @@ int main(int argc, const char** argv) {
     std::atomic<bool> ttsRun(true);
     std::thread ttsThread(amp::ttsLoop, &log, &ttsReqQueue, &respQueue, &ttsRun);
 
-    // Setup the conference bridge
-    amp::Bridge bridge10(log, traceLog, clock, router, amp::BridgeCall::Mode::NORMAL, 
-        LINE_ID_BRIDGE, 
-        LINE_ID_TTS, 0, 0, 1, LINE_ID_STATS, 
-        // No simple TTS
-        0, 
-        bridgeCallSpace, MAX_CALLS);
-    router.addRoute(&bridge10, LINE_ID_BRIDGE);
-    bridge10.setLocalNodeNumber(getenv("AMP_NODE0_NUMBER"));
-    bridge10.setStats(&statsCounters);
+    // The control socket (amp-hub-rx). The first node's commands are its own;
+    // with several nodes a command goes to the node it names.
+    amp::NodeControl control(log, nodes[0]->number, nodes[0]->stats);
+    const bool socketAllows = amp::NodeControl::modeAllowsChanges(amp::NodeControl::modeFromEnv(log));
+    amp::NodeDirectory directory;
 
-    // Channels: calls can go off to a channel of their own (DTMF *0N, *00 to come back)
-    {
-        int channelMax = 9;
-        int channelIdleSec = 300;
-        if (getenv("AMP_CHANNEL_MAX") != 0 && getenv("AMP_CHANNEL_MAX")[0] != 0)
-            channelMax = atoi(getenv("AMP_CHANNEL_MAX"));
-        if (getenv("AMP_CHANNEL_IDLE_SEC") != 0 && getenv("AMP_CHANNEL_IDLE_SEC")[0] != 0)
-            channelIdleSec = atoi(getenv("AMP_CHANNEL_IDLE_SEC"));
-        bridge10.setChannels(channelMax < 0 ? 0 : channelMax, channelIdleSec < 0 ? 0 : channelIdleSec);
-    }
+    for (auto& np : nodes) {
+        HubNode& n = *np;
+        const NodeEnv& env = n.env;
+        const char* num = n.number.c_str();
 
-    // What the parrot says after a recording, and how long it waits before it 
-    // speaks. The file is read again when it changes.
-    if (getenv("AMP_PARROT_SPEAK_DELAY_MS") != 0 && getenv("AMP_PARROT_SPEAK_DELAY_MS")[0] != 0) {
-        const int ms = atoi(getenv("AMP_PARROT_SPEAK_DELAY_MS"));
-        bridge10.setParrotSpeakDelayMs(ms < 0 ? 0 : (unsigned)ms);
-        log.info("Parrot waits %d ms before it speaks", ms < 0 ? 0 : ms);
-    }
-    bridge10.setParrotSummaryFile(getenv("AMP_PARROT_SUMMARY_FILE"));
-
-    // Archive of the audio that callers send to the parrot (off unless this is on)
-    if (getenv("AMP_PARROT_ARCHIVE") != 0 && strcmp(getenv("AMP_PARROT_ARCHIVE"), "ON") == 0) {
-        bridge10.setParrotArchive(getenv("AMP_PARROT_ARCHIVE_DIR") != 0 && getenv("AMP_PARROT_ARCHIVE_DIR")[0] != 0 ?
-            getenv("AMP_PARROT_ARCHIVE_DIR") : "/var/lib/amp-hub/archive");
-    }
-
-    // The socket that scripts use to ask this node questions (amp-rx)
-    // The squelch trim of nodes with a long squelch tail. It is kept in a file and can 
-    // be changed from the control socket (amp-hub-rx "squelch trim <node> <ms>").
-    {
-        const char* file = getenv("AMP_SQUELCH_TRIM_FILE") != 0 && getenv("AMP_SQUELCH_TRIM_FILE")[0] != 0 ?
-            getenv("AMP_SQUELCH_TRIM_FILE") : "/var/lib/amp-hub/squelch-trim.json";
-        std::string err;
-        if (!squelchTrim.load(file, err))
-            log.error("Squelch trim not loaded: %s", err.c_str());
-        else if (!squelchTrim.all().empty())
-            log.info("Squelch trim for %u node(s) from %s", (unsigned)squelchTrim.all().size(), file);
-        bridge10.setSquelchTrim(&squelchTrim);
-    }
-    // Sound files played to the conference (amp-hub-rx "rpt playback <node> [-h] <file> ...")
-    amp::PlaybackQueue playback(log);
-    {
-        auto env = [](const char* name) { 
-            return getenv(name) != 0 && getenv(name)[0] != 0 ? getenv(name) : nullptr; 
-        };
-        playback.setDirectory(env("AMP_PLAYBACK_DIR") ? env("AMP_PLAYBACK_DIR") : "/var/lib/amp-hub/sounds");
-        if (env("AMP_PLAYBACK_LEAD_IN_MS"))
-            playback.setLeadInMs((unsigned)std::max(0, atoi(env("AMP_PLAYBACK_LEAD_IN_MS"))));
-        if (env("AMP_PLAYBACK_IDLE_MS"))
-            playback.setIdleMs((unsigned)std::max(0, atoi(env("AMP_PLAYBACK_IDLE_MS"))));
-        playback.start();
-        bridge10.setPlayback(&playback);
-    }
-    amp::NodeControl control(log, getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "", 
-        statsCounters);
-    control.setSquelchTrim(&squelchTrim);
-    control.setPlayback(&playback);
-
-    // Links to other nodes (ilink, DTMF *1/*2/*3) and the work that the control
-    // socket and AMI hand to this thread
-    amp::HubActions hubActions;
-    bridge10.setActions(&hubActions);
-    {
-        const char* file = getenv("AMP_LINKS_FILE") != 0 && getenv("AMP_LINKS_FILE")[0] != 0 ?
-            getenv("AMP_LINKS_FILE") : "/var/lib/amp-hub/links.json";
-        std::string err;
-        if (!linksFile.load(file, err))
-            log.error("Links file not loaded: %s", err.c_str());
-        else if (!linksFile.all().empty())
-            log.info("%u permanent link(s) from %s", (unsigned)linksFile.all().size(), file);
-        bridge10.setLinks(&linksFile);
-
-        if (getenv("AMP_DTMF_LINK_NODES") != 0 && getenv("AMP_DTMF_LINK_NODES")[0] != 0) {
-            std::vector<std::string> nodes;
-            std::string s = getenv("AMP_DTMF_LINK_NODES"), t;
-            for (char c : s + ",") {
-                if (c == ',' || c == ' ') { if (!t.empty()) nodes.push_back(t); t.clear(); }
-                else t += c;
-            }
-            bridge10.setDtmfLinkNodes(nodes);
-            log.info("DTMF link functions only for %u node(s)", (unsigned)nodes.size());
+        // The conference
+        // The calls start zeroed, the way static storage is: BridgeCall has
+        // members that rely on that (the first node's calls used to be static)
+        void* mem = calloc(MAX_CALLS, sizeof(amp::BridgeCall));
+        if (!mem) {
+            log.error("Out of memory");
+            return -1;
         }
+        n.callSpace = static_cast<amp::BridgeCall*>(mem);
+        for (unsigned c = 0; c < MAX_CALLS; c++)
+            new (&n.callSpace[c]) amp::BridgeCall();
+        n.bridge = make_unique<amp::Bridge>(log, traceLog, clock, router, amp::BridgeCall::Mode::NORMAL, 
+            n.lineId, 
+            LINE_ID_TTS, 0, nullptr, 1, LINE_ID_STATS, 
+            // No simple TTS
+            0, 
+            n.callSpace, MAX_CALLS);
+        amp::Bridge& bridge = *n.bridge;
+        router.addRoute(&bridge, n.lineId);
+        bridge.setLocalNodeNumber(num);
+        bridge.setStats(&n.stats);
+
+        // Channels: calls can go off to a channel of their own (DTMF *0N, *00 to come back)
+        const int channelMax = env.getInt("CHANNEL_MAX", 9);
+        const int channelIdleSec = env.getInt("CHANNEL_IDLE_SEC", 300);
+        bridge.setChannels(channelMax < 0 ? 0 : channelMax, channelIdleSec < 0 ? 0 : channelIdleSec);
+
+        // What the parrot says after a recording, and how long it waits before it 
+        // speaks. The file is read again when it changes.
+        if (env.get("PARROT_SPEAK_DELAY_MS")) {
+            const int ms = env.getInt("PARROT_SPEAK_DELAY_MS", 500);
+            bridge.setParrotSpeakDelayMs(ms < 0 ? 0 : (unsigned)ms);
+        }
+        bridge.setParrotSummaryFile(env.get("PARROT_SUMMARY_FILE"));
+        // Archive of the audio that callers send to the parrot (off unless this is on)
+        if (env.str("PARROT_ARCHIVE", "") == "ON")
+            bridge.setParrotArchive(env.str("PARROT_ARCHIVE_DIR", "/var/lib/amp-hub/archive").c_str());
+
+        // The squelch trim of nodes with a long squelch tail, kept in a file
+        {
+            const string file = env.str("SQUELCH_TRIM_FILE", n.index == 0 ? 
+                "/var/lib/amp-hub/squelch-trim.json" : "/var/lib/amp-hub/squelch-trim-" + n.number + ".json", false);
+            string err;
+            if (!n.trims.load(file, err))
+                log.error("Node %s: squelch trim not loaded: %s", num, err.c_str());
+            else if (!n.trims.all().empty())
+                log.info("Node %s: squelch trim for %u node(s) from %s", num, 
+                    (unsigned)n.trims.all().size(), file.c_str());
+            bridge.setSquelchTrim(&n.trims);
+        }
+
+        // Sound files played to the conference (amp-hub-rx "rpt playback <node> [-h] <file> ...")
+        n.playback = make_unique<amp::PlaybackQueue>(log);
+        n.playback->setDirectory(env.str("PLAYBACK_DIR", "/var/lib/amp-hub/sounds"));
+        if (env.get("PLAYBACK_LEAD_IN_MS"))
+            n.playback->setLeadInMs((unsigned)std::max(0, env.getInt("PLAYBACK_LEAD_IN_MS", 500)));
+        if (env.get("PLAYBACK_IDLE_MS"))
+            n.playback->setIdleMs((unsigned)std::max(0, env.getInt("PLAYBACK_IDLE_MS", 500)));
+        n.playback->start();
+        bridge.setPlayback(n.playback.get());
+
+        // Links to other nodes (ilink, DTMF *1/*2/*3) and the work that the control
+        // socket and AMI hand to this thread
+        bridge.setActions(&n.actions);
+        {
+            const string file = env.str("LINKS_FILE", n.index == 0 ? 
+                "/var/lib/amp-hub/links.json" : "/var/lib/amp-hub/links-" + n.number + ".json", false);
+            string err;
+            if (!n.links.load(file, err))
+                log.error("Node %s: links file not loaded: %s", num, err.c_str());
+            else if (!n.links.all().empty())
+                log.info("Node %s: %u permanent link(s) from %s", num, (unsigned)n.links.all().size(), 
+                    file.c_str());
+            bridge.setLinks(&n.links);
+            if (env.get("DTMF_LINK_NODES")) {
+                const auto list = splitList(env.get("DTMF_LINK_NODES"));
+                bridge.setDtmfLinkNodes(list);
+                log.info("Node %s: DTMF link functions only for %u node(s)", num, (unsigned)list.size());
+            }
+        }
+        if (env.get("TRUNK_CHANNEL_IDLE_SEC"))
+            bridge.setTrunkChannelIdleSec((unsigned)std::max(1, env.getInt("TRUNK_CHANNEL_IDLE_SEC", 60)));
+        n.nodeActions = make_unique<amp::BridgeNodeActions>(bridge, n.actions);
+
+        // The node's commands
+        if (n.index == 0) {
+            control.setSquelchTrim(&n.trims);
+            control.setPlayback(n.playback.get());
+            control.setActions(n.nodeActions.get());
+            control.setVersion(string("Ampersand amp-hub ") + VERSION);
+            n.commands = &control.commands();
+        } else {
+            n.ownCommands = make_unique<amp::NodeCommands>(n.number, n.stats, time(nullptr));
+            n.ownCommands->setSquelchTrim(&n.trims, socketAllows);
+            n.ownCommands->setPlayback(n.playback.get(), socketAllows);
+            n.ownCommands->setActions(n.nodeActions.get(), socketAllows);
+            n.ownCommands->setVersion(string("Ampersand amp-hub ") + VERSION);
+            n.commands = n.ownCommands.get();
+        }
+        directory.add(n.number, n.commands, &n.stats);
+
+        bridge.setGreeting(env.get("GREETING", false));
+
+        // Optional sound file played to each app caller after a delay (ASL3 
+        // waits 3 seconds and then plays "connected to node ...").
+        if (env.get("APP_GREETING_FILE")) {
+            const char* file = env.get("APP_GREETING_FILE");
+            const unsigned delayMs = (unsigned)env.getInt("APP_GREETING_DELAY_MS", 3000);
+            string err;
+            if (amp::loadAudioFile48K(file, n.appGreeting, err)) {
+                if (!err.empty())
+                    log.info("App greeting %s: %s", file, err.c_str());
+                bridge.setAppGreetingAudio(&n.appGreeting, delayMs);
+                log.info("Node %s: app greeting %s (%u ms) after %u ms", num, file, 
+                    (unsigned)n.appGreeting.size() * 20, delayMs);
+            } else
+                log.error("Unable to load app greeting %s: %s", file, err.c_str());
+        }
+
+        // Icecast streams (AMP_ICECAST_<n>_*, or AMP_NODE<i>_ICECAST_<n>_* for the
+        // nodes after the first), if any are configured
+#ifdef AMP_ICECAST
+        n.streams = make_unique<amp::StreamService>(log);
+        const unsigned idx = n.index;
+        auto streamEnv = [idx](const char* name) -> const char* {
+            if (idx == 0)
+                return getenv(name);
+            // AMP_X -> AMP_NODE<i>_X
+            const string k = "AMP_NODE" + to_string(idx) + "_" + string(name).substr(4);
+            const char* v = getenv(k.c_str());
+            return v;
+        };
+        if (n.streams->configureFromEnv(n.index == 0 ? "Ampersand Hub" : "Ampersand Hub " + n.number, 
+            streamEnv) > 0)
+            bridge.setTap(n.streams->tap());
+#else
+        if (env.get("ICECAST_1_HOST", false))
+            log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
+#endif
     }
-    amp::BridgeNodeActions nodeActions(bridge10, hubActions);
-    control.setActions(&nodeActions);
-    control.setVersion(std::string("Ampersand amp-hub ") + VERSION);
+
+    // With several nodes the control socket's commands go to the node they name
+    if (nodes.size() > 1)
+        control.setDispatcher([&directory](const string& line) { return directory.execute(line); });
     control.startFromEnv("/run/amp-hub/control.sock");
 
-    // The Asterisk Manager Interface (for allmon3), when there are users for it
+    // The Asterisk Manager Interface (for allmon3), when there are users for it.
+    // One login covers every node here (allmon3's multinodes).
     std::unique_ptr<amp::AmiServer> ami;
     if (getenv("AMP_AMI_USERS_FILE") != 0 && getenv("AMP_AMI_USERS_FILE")[0] != 0) {
-        ami = std::make_unique<amp::AmiServer>(log, control.commands(), statsCounters,
-            getenv("AMP_NODE0_NUMBER") ? getenv("AMP_NODE0_NUMBER") : "");
+        ami = std::make_unique<amp::AmiServer>(log, directory);
         const std::string bind = getenv("AMP_AMI_BIND") != 0 && getenv("AMP_AMI_BIND")[0] != 0 ?
             getenv("AMP_AMI_BIND") : "127.0.0.1:5038";
         std::string err;
@@ -261,33 +423,34 @@ int main(int argc, const char** argv) {
             log.info("AMI on %s", bind.c_str());
     }
 
-    // The central management server (amp-central), if there is one
-    std::unique_ptr<amp::CentralLink> central;
+    // The central management server (amp-central), if there is one. Each node
+    // has its own connection (and token), and so its own card on the page.
     if (getenv("AMP_CENTRAL_URL") != 0 && getenv("AMP_CENTRAL_URL")[0] != 0) {
-        auto env = [](const char* n) { return std::string(getenv(n) ? getenv(n) : ""); };
-        central = std::make_unique<amp::CentralLink>(log, control.commands(), statsCounters,
-            env("AMP_NODE0_NUMBER"), std::string("Ampersand amp-hub ") + VERSION);
-        std::string err;
-        if (!central->start(env("AMP_CENTRAL_URL"), env("AMP_CENTRAL_TOKEN"), env("AMP_CENTRAL_CA_FILE"),
-            env("AMP_CENTRAL_WRITE") != "OFF", err)) {
-            log.error("Central link not started: %s", err.c_str());
-            central.reset();
+        auto genv = [](const char* n) { return std::string(getenv(n) ? getenv(n) : ""); };
+        for (auto& np : nodes) {
+            HubNode& n = *np;
+            const string token = n.env.str("CENTRAL_TOKEN", "", false);
+            if (token.empty()) {
+                log.info("Node %s: no AMP_NODE%u_CENTRAL_TOKEN, not connected to amp-central", 
+                    n.number.c_str(), n.index);
+                continue;
+            }
+            n.central = std::make_unique<amp::CentralLink>(log, *n.commands, n.stats, n.number,
+                std::string("Ampersand amp-hub ") + VERSION);
+            std::string err;
+            if (!n.central->start(genv("AMP_CENTRAL_URL"), token, genv("AMP_CENTRAL_CA_FILE"),
+                genv("AMP_CENTRAL_WRITE") != "OFF", err)) {
+                log.error("Node %s: central link not started: %s", n.number.c_str(), err.c_str());
+                n.central.reset();
+            }
         }
     }
-    bridge10.setGreeting(getenv("AMP_NODE0_GREETING"));
 
-    // Icecast streams (AMP_ICECAST_<n>_*), if any are configured
-#ifdef AMP_ICECAST
-    amp::StreamService streams(log);
-    if (streams.configureFromEnv("Ampersand Hub") > 0)
-        bridge10.setTap(streams.tap());
-#else
-    if (getenv("AMP_ICECAST_1_HOST") != 0)
-        log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
-#endif
-
-    // Setup the IAX line
-    amp::NumberAuthorizerStd destVal(getenv("AMP_NODE0_NUMBER"));
+    // Setup the IAX line: one port for every node, the called number picks the node
+    string numberList;
+    for (const auto& n : nodes)
+        numberList += (numberList.empty() ? "" : ",") + n->number;
+    amp::NumberAuthorizerStd destVal(numberList.c_str());
     amp::NumberAuthorizerStd sourceVal(getenv("AMP_IAX_ALLOWLIST"));
     // IMPORTANT: The directed POKE feature is turned on here!
     LineIAX2 iax2Channel1(log, traceLog, clock, LINE_ID_IAX, router, &destVal, &sourceVal, 
@@ -295,22 +458,19 @@ int main(int argc, const char** argv) {
         0, 0, 
         LINE_ID_BRIDGE, PUBLIC_USER, iax2CallSpace, MAX_CALLS);
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
+    for (const auto& n : nodes)
+        iax2Channel1.setNodeLine(n->number, n->lineId);
     {
         // Shared channels: trunks between hubs. A hub with a trunk link (in the links
         // file) is a spoke; a hub with AMP_TRUNK_SPOKES is the core they dial.
+        // (These are for the whole server.)
         auto envs = [](const char* n, const char* d) { 
             return std::string(getenv(n) && getenv(n)[0] ? getenv(n) : d); };
-        std::vector<std::string> spokes;
-        {
-            std::string s = envs("AMP_TRUNK_SPOKES", ""), t;
-            for (char c : s + ",") {
-                if (c == ',' || c == ' ') { if (!t.empty()) spokes.push_back(t); t.clear(); }
-                else t += c;
-            }
-        }
+        const vector<string> spokes = splitList(envs("AMP_TRUNK_SPOKES", ""));
         bool isSpoke = false;
-        for (const auto& l : linksFile.all())
-            isSpoke |= l.trunk;
+        for (const auto& n : nodes)
+            for (const auto& l : n->links.all())
+                isSpoke |= l.trunk;
         const std::string trunkSecret = envs("AMP_TRUNK_SECRET", "");
         if (!spokes.empty() && isSpoke)
             log.error("This hub has a trunk link and AMP_TRUNK_SPOKES: hubs are a star, so it "
@@ -321,8 +481,6 @@ int main(int argc, const char** argv) {
             !spokes.empty() && !isSpoke);
         if (!spokes.empty() && !isSpoke && !trunkSecret.empty())
             log.info("Trunk core for %u spoke(s)", (unsigned)spokes.size());
-        if (getenv("AMP_TRUNK_CHANNEL_IDLE_SEC") && getenv("AMP_TRUNK_CHANNEL_IDLE_SEC")[0])
-            bridge10.setTrunkChannelIdleSec((unsigned)std::max(1, atoi(getenv("AMP_TRUNK_CHANNEL_IDLE_SEC"))));
     }
     //iax2Channel0.setTrace(true);
     iax2Channel1.setPrivateKey(getenv("AMP_PRIVATE_KEY"));
@@ -371,27 +529,10 @@ int main(int argc, const char** argv) {
             getenv("AMP_APPAUTH_URL"));
         iax2Channel1.setAppAuthValidator(appAuthValidator.get());
         log.info("App authentication enabled");
-    }
-
-    // Optional sound file played to each app caller after a delay (ASL3 
-    // waits 3 seconds and then plays "connected to node ...").
-    if (getenv("AMP_APP_GREETING_FILE") != 0 && getenv("AMP_APP_GREETING_FILE")[0] != 0) {
-        const char* file = getenv("AMP_APP_GREETING_FILE");
-        unsigned delayMs = 3000;
-        if (getenv("AMP_APP_GREETING_DELAY_MS") != 0)
-            delayMs = atoi(getenv("AMP_APP_GREETING_DELAY_MS"));
-        std::string err;
-        if (amp::loadAudioFile48K(file, appGreetingAudio, err)) {
-            if (!err.empty())
-                log.info("App greeting %s: %s", file, err.c_str());
-            bridge10.setAppGreetingAudio(&appGreetingAudio, delayMs);
-            log.info("App greeting %s (%u ms) after %u ms", file, 
-                (unsigned)appGreetingAudio.size() * 20, delayMs);
-            if (!appAuthValidator)
-                log.info("App greeting is only used when AMP_IAX_APPAUTH=ON");
-        } else {
-            log.error("Unable to load app greeting %s: %s", file, err.c_str());
-        }
+    } else {
+        for (const auto& n : nodes)
+            if (!n->appGreeting.empty())
+                log.info("Node %s: the app greeting is only used when AMP_IAX_APPAUTH=ON", n->number.c_str());
     }
 
     // Determine the address family, defaulting to IPv4
@@ -401,9 +542,9 @@ int main(int argc, const char** argv) {
     iax2Channel1.open(iaxAddrFamily, atoi(getenv("AMP_IAX_PORT")));
     iax2Channel1.setPokeEnabled(true);
     iax2Channel1.setDirectedPokeEnabled(true);
-    iax2Channel1.setPokeNodeNumber(getenv("AMP_NODE0_NUMBER"));
+    iax2Channel1.setPokeNodeNumber(nodes[0]->number.c_str());
     
-    // Setup the voter line
+    // Setup the voter line (it feeds the first node)
     LineVoter voter19(log, clock, LINE_ID_VOTER, router, LINE_ID_BRIDGE);
     router.addRoute(&voter19, LINE_ID_VOTER);
     //voter19.setTrace(true);
@@ -422,8 +563,6 @@ int main(int argc, const char** argv) {
     // thread and puts it into the IAX line.
     TimerTask timer1(log, clock, 10, 
         [&log, &pokeAddr, &iax2Channel1]() {
-            // Log stats
-            //log.info("Log timing %lu", log.getSlowestUs());
             // Poke address
             std::string addr = pokeAddr.getCopy();
             if (!addr.empty())
@@ -432,8 +571,12 @@ int main(int argc, const char** argv) {
     );
 
     // Main loop        
-    Runnable2* tasks2[] = { &iax2Channel1, &voter19, &bridge10, &router, &timer1 };
-    EventLoop::run(log, clock, 0, 0, tasks2, std::size(tasks2), nullptr, true);
+    vector<Runnable2*> tasks2 = { &iax2Channel1, &voter19 };
+    for (auto& n : nodes)
+        tasks2.push_back(n->bridge.get());
+    tasks2.push_back(&router);
+    tasks2.push_back(&timer1);
+    EventLoop::run(log, clock, 0, 0, tasks2.data(), tasks2.size(), nullptr, true);
 
     return 0;
 }

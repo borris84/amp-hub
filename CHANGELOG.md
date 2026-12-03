@@ -101,6 +101,11 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- Several nodes on one IAX port (`AMP_NODE1_*` ... `AMP_NODE7_*`), each its own conference
+with its own links, trunk role, channels, playback, squelch trims, streams and amp-central
+connection; settings are per node or shared. Every node is registered and reported.
+`amp-hub-rx` and AMI send a command to the node it names (`node <number> <command>` for
+any command, `rpt localnodes`), so allmon3's multinodes work.
 - Fixed stereo positions in the Icecast streams for chosen nodes (`AMP_STREAM_POSITIONS`,
 ex: each spoke of a core hub always in the same place). Other nodes take the next free
 place in the usual order and stay clear of the fixed ones.

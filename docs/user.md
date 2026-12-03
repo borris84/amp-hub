@@ -194,6 +194,49 @@ nodes hear).
 `*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
 `AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
 
+# Several Nodes On One Port
+
+One amp-hub can run several nodes (up to 8) on the same IAX port, like several nodes on
+an ASL3 server. Each node is a conference of its own: callers only hear the other
+callers of the node they called, unless the nodes are linked.
+
+    AMP_NODE0_NUMBER=506317
+    AMP_NODE0_PASSWORD=...
+    AMP_NODE1_NUMBER=506318
+    AMP_NODE1_PASSWORD=...
+    AMP_NODE2_NUMBER=506319
+    AMP_NODE2_PASSWORD=...
+
+The number that a caller dials picks the node. Every node is registered with
+AllStarLink (with its own password) and reported to the stats server.
+
+**Settings for each node.** A node's own setting is `AMP_NODE<n>_<setting>`; without one,
+the usual `AMP_<setting>` is used, so settings can be shared. For example
+`AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
+`AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
+`PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`,
+`TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_DELAY_MS` and the
+`PARROT_...` settings. Some are never shared (`AMP_NODE<n>_GREETING` is each node's own too):
+
+| Setting | Node 0 | Other nodes |
+|---|---|---|
+| Links file | `AMP_LINKS_FILE` (`/var/lib/amp-hub/links.json`) | `AMP_NODE<n>_LINKS_FILE` (`/var/lib/amp-hub/links-<number>.json`) |
+| Squelch trims | `AMP_SQUELCH_TRIM_FILE` (`squelch-trim.json`) | `AMP_NODE<n>_SQUELCH_TRIM_FILE` (`squelch-trim-<number>.json`) |
+| Icecast streams | `AMP_ICECAST_<s>_...`, `AMP_STREAM_POSITIONS` | `AMP_NODE<n>_ICECAST_<s>_...`, `AMP_NODE<n>_STREAM_POSITIONS` |
+| amp-central | `AMP_CENTRAL_TOKEN` | `AMP_NODE<n>_CENTRAL_TOKEN` (each node is its own hub in amp-central: `hubadd` each number) |
+
+The IAX port and authentication, codecs, app authentication, AMI, the control socket,
+the voter (it feeds node 0) and the trunk settings are for the whole server.
+
+**Commands.** `amp-hub-rx` and AMI send a command to the node it names
+(`rpt stats 506318`, `rpt cmd 506318 ilink 3 2000`, `rpt playback 506318 ...`), and
+`node <number> <command>` runs any command for a node (`node 506318 calls`). Commands
+that don't name a node are for node 0. `rpt localnodes` lists the nodes. In allmon3,
+list each node in `allmon3.ini` with the same host, port and login (its "multinodes").
+
+Nodes on the same server are linked like any others, ex:
+`rpt cmd 506317 ilink 13 iax:radio@127.0.0.1:4569/506318,NONE`.
+
 # Shared Channels Between Hubs
 
 Several hubs can share their channels, so that a node on one hub that goes to channel 2

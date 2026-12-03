@@ -17,6 +17,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "kc1fsz-tools/Log.h"
 #include "kc1fsz-tools/copyableatomic.h"
@@ -25,10 +26,20 @@
 #include "Message.h"
 #include "StatsCounters.h"
 
+/** A node that is registered with AllStarLink and reported to its stats server. */
+struct ServiceNode {
+    std::string number;
+    std::string password;
+    // The line (Bridge) of the node: link reports from it are this node's
+    unsigned lineId = 0;
+    kc1fsz::amp::StatsCounters* counters = nullptr;
+};
+
 /**
+ * @param nodes The nodes (registered on the same IAX port). Must outlive the thread.
  * @param reqQueue The queue that is used to pass requests/notifications
  * into the service thread.
  */
-void service_thread(kc1fsz::Log* l, const char* version, kc1fsz::amp::StatsCounters* counters,
+void service_thread(kc1fsz::Log* l, const char* version, const std::vector<ServiceNode>* nodes,
     copyableatomic<std::string>* pokeAddr,
     kc1fsz::threadsafequeue2<kc1fsz::MessageCarrier>* reqQueue);
