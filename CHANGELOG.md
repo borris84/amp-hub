@@ -101,6 +101,11 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- Allow and deny lists per node, with ASL3's `database put/del/get/show/deltree
+allowlist/<node>` commands (so allmon3's menu works), kept in `AMP_LISTS_FILE`, and two
+policies: `AMP_NODE_POLICY` and `AMP_APP_POLICY` (`open` or `allowlist`). Node numbers
+match nodes, call signs match app users. Refused calls are rejected before they are
+answered. amp-central keeps the lists the same on every hub.
 - A spoken greeting for app callers when there is no greeting sound file
 (`AMP_APP_GREETING_TEXT`, per node `AMP_NODE<n>_APP_GREETING_TEXT`), with `$links` (the
 connections, the caller included), `$node` and `$callsign` filled in when it is spoken.

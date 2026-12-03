@@ -310,6 +310,44 @@ for anyone until it comes back.
 The setting is read when the hub starts, and only affects stereo streams (a mono stream
 has everyone in the middle anyway).
 
+# Allow And Deny Lists
+
+Each node has an **allowlist** and a **denylist**, used the way ASL3 uses them, and two
+policies: one for nodes and one for app users (RepeaterPhone, DVSwitch Mobile, ...).
+
+    AMP_NODE_POLICY=allowlist    # only nodes on the allowlist may connect
+    AMP_APP_POLICY=open          # any app user may connect, except the denylist
+
+`open` (the default) lets anyone in but the denylist; `allowlist` lets in only the
+allowlist. The denylist always wins. Node numbers on a list match nodes, call signs
+match app users (in any case). Our own links to a node on the denylist are refused too.
+Every node has its own lists and policies (`AMP_NODE<n>_NODE_POLICY`, `AMP_NODE<n>_APP_POLICY`).
+
+The lists are changed with ASL3's commands, so allmon3's menu items work as they are:
+
+    amp-hub-rx 'database put allowlist/672731 506310 "spoke"'
+    amp-hub-rx 'database put denylist/672731 N0CALL "abuse"'
+    amp-hub-rx 'database del denylist/672731 N0CALL'
+    amp-hub-rx 'database show allowlist/672731'
+    amp-hub-rx 'database deltree denylist/672731'
+    amp-hub-rx lists                      # the policies and the lists
+
+They are kept in `AMP_LISTS_FILE` (default `/var/lib/amp-hub/lists.json`, or
+`lists-<number>.json` for the other nodes), which can be written by hand and is read
+again when it changes:
+
+    {"allowlist": {"506310": "spoke", "506311": "spoke"}, "denylist": {"N0CALL": "abuse"}}
+
+A call that isn't let in is refused before it is answered, and logged. Adding a node to
+the denylist doesn't drop a call that is already up (as on ASL3): drop it as well.
+
+**With amp-central** the lists are kept there and are the same on every hub: an entry
+added or removed on the Lists page goes to every hub at once, and a hub that was offline
+gets the changes when it comes back. To start, import a hub's lists on the Lists page
+(or add an entry); until then amp-central doesn't touch the hubs' lists. Each hub keeps
+its own policies. Changes made on a hub directly are replaced by amp-central's lists the
+next time it sends them, so make them in amp-central.
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:

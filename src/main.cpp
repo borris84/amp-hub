@@ -70,6 +70,7 @@
 #include "AmiServer.h"
 #include "CentralLink.h"
 #include "NodeDirectory.h"
+#include "NodeLists.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
 
@@ -146,6 +147,8 @@ struct HubNode {
     amp::StatsCounters stats;
     amp::SquelchTrim trims;
     amp::LinksFile links;
+    // Who may connect (ASL3's allowlist/denylist, and the two policies)
+    amp::NodeLists lists;
     // (lives as long as the program)
     amp::BridgeCall* callSpace = nullptr;
     unique_ptr<amp::Bridge> bridge;
@@ -342,6 +345,25 @@ int main(int argc, const char** argv) {
                 log.info("Node %s: DTMF link functions only for %u node(s)", num, (unsigned)list.size());
             }
         }
+        // Who may connect: the lists (a file, read again when it changes) and the 
+        // policies for nodes and for apps (open, or allowlist only)
+        {
+            const string file = env.str("LISTS_FILE", n.index == 0 ? 
+                "/var/lib/amp-hub/lists.json" : "/var/lib/amp-hub/lists-" + n.number + ".json", false);
+            string err;
+            if (!n.lists.load(file, err))
+                log.error("Node %s: lists not loaded: %s", num, err.c_str());
+            amp::NodeLists::Policy np = amp::NodeLists::Policy::OPEN, ap = amp::NodeLists::Policy::OPEN;
+            if (env.get("NODE_POLICY") && !amp::NodeLists::parsePolicy(env.get("NODE_POLICY"), np))
+                log.error("Node %s: NODE_POLICY is open or allowlist, using open", num);
+            if (env.get("APP_POLICY") && !amp::NodeLists::parsePolicy(env.get("APP_POLICY"), ap))
+                log.error("Node %s: APP_POLICY is open or allowlist, using open", num);
+            n.lists.setPolicies(np, ap);
+            log.info("Node %s: nodes %s, apps %s (%u allowed, %u denied)", num, 
+                amp::NodeLists::policyName(np), amp::NodeLists::policyName(ap),
+                (unsigned)n.lists.get("allowlist").size(), (unsigned)n.lists.get("denylist").size());
+            bridge.setLists(&n.lists);
+        }
         if (env.get("TRUNK_CHANNEL_IDLE_SEC"))
             bridge.setTrunkChannelIdleSec((unsigned)std::max(1, env.getInt("TRUNK_CHANNEL_IDLE_SEC", 60)));
         n.nodeActions = make_unique<amp::BridgeNodeActions>(bridge, n.actions);
@@ -351,6 +373,7 @@ int main(int argc, const char** argv) {
             control.setSquelchTrim(&n.trims);
             control.setPlayback(n.playback.get());
             control.setActions(n.nodeActions.get());
+            control.setLists(&n.lists);
             control.setVersion(string("Ampersand amp-hub ") + VERSION);
             n.commands = &control.commands();
         } else {
@@ -358,6 +381,7 @@ int main(int argc, const char** argv) {
             n.ownCommands->setSquelchTrim(&n.trims, socketAllows);
             n.ownCommands->setPlayback(n.playback.get(), socketAllows);
             n.ownCommands->setActions(n.nodeActions.get(), socketAllows);
+            n.ownCommands->setLists(&n.lists, socketAllows);
             n.ownCommands->setVersion(string("Ampersand amp-hub ") + VERSION);
             n.commands = n.ownCommands.get();
         }
@@ -446,6 +470,7 @@ int main(int argc, const char** argv) {
             }
             n.central = std::make_unique<amp::CentralLink>(log, *n.commands, n.stats, n.number,
                 std::string("Ampersand amp-hub ") + VERSION);
+            n.central->setLists(&n.lists);
             std::string err;
             if (!n.central->start(genv("AMP_CENTRAL_URL"), token, genv("AMP_CENTRAL_CA_FILE"),
                 genv("AMP_CENTRAL_WRITE") != "OFF", err)) {
@@ -469,6 +494,13 @@ int main(int argc, const char** argv) {
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
     for (const auto& n : nodes)
         iax2Channel1.setNodeLine(n->number, n->lineId);
+    // Each node's allow/deny lists decide who may connect to it
+    iax2Channel1.setAdmission([&nodes](const string& localNode, bool app, const string& who, string& why) {
+        for (const auto& n : nodes)
+            if (n->number == localNode)
+                return n->lists.admits(app, who, why);
+        return true;
+    });
     {
         // Shared channels: trunks between hubs. A hub with a trunk link (in the links
         // file) is a spoke; a hub with AMP_TRUNK_SPOKES is the core they dial.
