@@ -403,6 +403,50 @@ from the allowlist: `database put bridgeignore/672731 506320 "club hub"`, or amp
 Lists page), our own permanent links, trunks between hubs, and app users. A node being
 warned shows as "bridging" in `amp-hub-rx calls` and amp-central.
 
+# EchoLink
+
+EchoLink stations connect to a node of their own on the hub (a private node, for
+example 1999, set up like any other node: `AMP_NODE1_NUMBER=1999`), and that node is
+linked to the conference with an ordinary permanent link, so it shows in allmon3 and
+amp-central, can be dropped with `ilink 1` and is dialed again if it goes. A node on
+the same hub is linked by its number alone:
+
+    amp-hub-rx "rpt cmd 506311 ilink 13 1999"
+
+The settings (the call sign and password are the ones EchoLink validated for you):
+
+    AMP_NODE1_NUMBER=1999
+    AMP_ECHOLINK_NODE=1999
+    AMP_ECHOLINK_CALL=N0CALL-L
+    AMP_ECHOLINK_PASSWORD=secret
+    AMP_ECHOLINK_LOCATION="Blind Hams hub"
+    AMP_ECHOLINK_INFO="Blind Hams hub, AllStar node 506311"
+    AMP_ECHOLINK_MAX=10
+
+- **The firewall:** UDP 5198 and 5199 in (`AMP_ECHOLINK_PORT`, the control port is the
+  next one), and TCP 5200 out to the directory. EchoLink's ports are fixed, so **one IP
+  address can have only one EchoLink station**. thebridge on the same address owns
+  them: connect the hub to it over its RTP (TLB) port instead.
+- **The directory:** the hub logs in every 6 minutes, ONLINE, or BUSY when all
+  `AMP_ECHOLINK_MAX` connections are in use, with `[connected/max]` after the location.
+  It fetches the list of stations every 10 minutes (`AMP_ECHOLINK_LIST_SEC`) from
+  `AMP_ECHOLINK_SERVERS` (default naeast, nasouth, servers and backup.echolink.org).
+- **Who gets in:** a station that is in the directory at the address it comes from (as
+  EchoLink's own software checks), that the private node's allow/deny lists let in (by
+  its node number or its call sign: `database put denylist/1999 3123456 ...` or
+  `database put denylist/1999 N0CALL ...`), while there is room. A station that is
+  refused for lack of room is told why.
+- **Node numbers:** a station is a call to the private node numbered 3 and its EchoLink
+  number in 6 digits, as on ASL: EchoLink 12345 is 3012345 (in `calls`, allmon3 and
+  amp-central). `ilink 3 3012345` (or DTMF `*33012345`) on the private node connects to a
+  station.
+- **Chat:** what one station types goes to the others and to the log;
+  `echolink chat <text>` sends some. Stations are shown the info text and who is
+  connected.
+- **Commands:** `echolink` (the directory and who is connected), `echolink find
+  <number|call>`, `echolink connect <number|call>`, `echolink drop <number|call>`,
+  `echolink chat <text>`.
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:

@@ -72,6 +72,8 @@
 #include "NodeDirectory.h"
 #include "NodeLists.h"
 #include "NodeDatabase.h"
+#include "EchoLinkDirectory.h"
+#include "LineEchoLink.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
 
@@ -85,6 +87,7 @@
 #define LINE_ID_BRIDGE (10)
 #define LINE_ID_STATS (12)
 #define LINE_ID_VOTER (19)
+#define LINE_ID_ECHOLINK (21)
 
 using namespace std;
 using namespace kc1fsz;
@@ -493,6 +496,62 @@ int main(int argc, const char** argv) {
     // With several nodes the control socket's commands go to the node they name
     if (nodes.size() > 1)
         control.setDispatcher([&directory](const string& line) { return directory.execute(line); });
+    // EchoLink: stations are calls into one node of their own (AMP_ECHOLINK_NODE),
+    // which is linked to the conference like any other node
+    auto envStr = [](const char* n, const char* d) {
+        return std::string(getenv(n) && getenv(n)[0] ? getenv(n) : d); };
+    amp::EchoLinkDirectory echoDir(log);
+    unique_ptr<amp::LineEchoLink> echoLine;
+    if (getenv("AMP_ECHOLINK_NODE") && getenv("AMP_ECHOLINK_NODE")[0]) {
+        const string elNode = getenv("AMP_ECHOLINK_NODE");
+        HubNode* home = nullptr;
+        for (auto& n : nodes)
+            if (n->number == elNode)
+                home = n.get();
+        const string call = envStr("AMP_ECHOLINK_CALL", "");
+        if (!home)
+            log.error("AMP_ECHOLINK_NODE %s isn't one of this hub's nodes (AMP_NODE<n>_NUMBER): "
+                "no EchoLink", elNode.c_str());
+        else if (call.empty() || envStr("AMP_ECHOLINK_PASSWORD", "").empty())
+            log.error("EchoLink needs AMP_ECHOLINK_CALL and AMP_ECHOLINK_PASSWORD: no EchoLink");
+        else {
+            echoDir.configure(call, envStr("AMP_ECHOLINK_PASSWORD", ""), 
+                envStr("AMP_ECHOLINK_LOCATION", "Ampersand hub"),
+                splitList(envStr("AMP_ECHOLINK_SERVERS", 
+                    "naeast.echolink.org,nasouth.echolink.org,servers.echolink.org,backup.echolink.org")),
+                atoi(envStr("AMP_ECHOLINK_DIR_PORT", "5200").c_str()),
+                (unsigned)std::max(60, atoi(envStr("AMP_ECHOLINK_LIST_SEC", "600").c_str())));
+            echoLine = make_unique<amp::LineEchoLink>(log, clock, LINE_ID_ECHOLINK, router, 
+                home->lineId, echoDir, &home->lists);
+            amp::LineEchoLink::Config c;
+            c.call = call;
+            c.name = envStr("AMP_ECHOLINK_NAME", "Ampersand");
+            c.node = elNode;
+            c.info = envStr("AMP_ECHOLINK_INFO", "");
+            c.maxStations = (unsigned)std::max(1, atoi(envStr("AMP_ECHOLINK_MAX", "10").c_str()));
+            c.bindAddr = envStr("AMP_ECHOLINK_BIND", "");
+            c.audioPort = atoi(envStr("AMP_ECHOLINK_PORT", "5198").c_str());
+            if (echoLine->open(c) != 0) {
+                log.error("EchoLink not started (ports %d/%d in use?)", c.audioPort, c.audioPort + 1);
+                echoLine.reset();
+            } else {
+                router.addRoute(echoLine.get(), LINE_ID_ECHOLINK);
+                home->bridge->setEchoLinkLine(LINE_ID_ECHOLINK);
+                amp::LineEchoLink* el = echoLine.get();
+                // "echolink ..." works from every node's commands
+                for (auto& n : nodes)
+                    n->commands->addExtension("echolink",
+                        "echolink [status]               EchoLink: the directory, who is connected\n"
+                        "echolink find <number|call>     Look a station up in the directory\n"
+                        "echolink connect <number|call>  Connect to a station (or ilink 3 3<number>)\n"
+                        "echolink drop <number|call>     Drop a station\n"
+                        "echolink chat <text>            Send text to the stations\n",
+                        [el](const vector<string>& w, bool canChange) { return el->command(w, canChange); });
+                echoDir.start();
+            }
+        }
+    }
+
     control.startFromEnv("/run/amp-hub/control.sock");
 
     // The Asterisk Manager Interface (for allmon3), when there are users for it.
@@ -667,6 +726,8 @@ int main(int argc, const char** argv) {
 
     // Main loop        
     vector<Runnable2*> tasks2 = { &iax2Channel1, &voter19 };
+    if (echoLine)
+        tasks2.push_back(echoLine.get());
     for (auto& n : nodes)
         tasks2.push_back(n->bridge.get());
     tasks2.push_back(&router);

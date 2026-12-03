@@ -101,6 +101,16 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- EchoLink (`AMP_ECHOLINK_NODE`, `AMP_ECHOLINK_CALL`, `AMP_ECHOLINK_PASSWORD`, ...):
+stations connect to a private node of their own, linked to the conference like any
+node. Directory login (ONLINE/BUSY with the count) and station list; stations are let
+in if they are in the directory at their address and the node's allow/deny lists let
+them (node number 3 + 6 digits, or call sign); several at once up to
+`AMP_ECHOLINK_MAX`; connecting out with `ilink 3 3<number>`; chat between stations and
+`echolink chat`; `echolink` status, find, connect and drop commands. GSM codec (libgsm:
+`libgsm1-dev` to build).
+- A node on the same port can be linked by its number alone (`ilink 13 1999`): it is
+dialed over the loopback.
 - Bridging check (`AMP_BRIDGE_CHECK`, `AMP_BRIDGE_GRACE_SEC`, `AMP_BRIDGE_WARNING`): a node
 whose link list brings other nodes into ours is warned (that node only, a per-node
 template with `$node`, `$call`, `$nodes`, `$our_node`, `$seconds`) and dropped after the

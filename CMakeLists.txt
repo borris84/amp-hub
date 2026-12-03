@@ -63,6 +63,10 @@ add_executable(amp-hub
   amp-core/src/Transcoder_SLIN_16K.cpp
   amp-core/src/Transcoder_SLIN_8K.cpp
   amp-core/src/Transcoder_G726.cpp
+  amp-core/src/Transcoder_GSM.cpp
+  amp-core/src/RtcpPackets.cpp
+  amp-core/src/EchoLinkDirectory.cpp
+  amp-core/src/LineEchoLink.cpp
   amp-core/src/Transcoder_G722.cpp
   amp-core/src/Transcoder_Opus.cpp
   amp-core/src/AppAuthValidatorCurl.cpp
@@ -148,7 +152,7 @@ target_include_directories(amp-hub PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libpiper/
 # TODO: REMOVE
 target_include_directories(amp-hub PRIVATE amp-core/src)
 target_link_libraries(amp-hub -lcurl)
-target_link_libraries(amp-hub -lopus)
+target_link_libraries(amp-hub -lopus -lgsm)
 
 # Local control socket and the amp-rx command (the equivalent of 
 # "asterisk -rx" for scripts)
