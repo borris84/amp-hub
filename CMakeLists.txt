@@ -69,6 +69,7 @@ add_executable(amp-hub
   amp-core/src/AudioFile.cpp
   amp-core/src/Bridge.cpp
   amp-core/src/BridgeLinks.cpp
+  amp-core/src/BridgeTrunks.cpp
   amp-core/src/LinksFile.cpp
   amp-core/src/HubActions.cpp
   amp-core/src/AmiServer.cpp

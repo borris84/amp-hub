@@ -95,6 +95,12 @@ and SawStat, answered as ASL3 does. Users can be limited to addresses and to loo
 commands sent from the page. `AMP_CENTRAL_WRITE=OFF` makes it look-only. Needs a libcurl
 with WebSocket support (Debian 13's has it).
 - Status of each call now includes its talker ID.
+- Shared channels between hubs: a core hub (`AMP_TRUNK_SPOKES`, `AMP_TRUNK_SECRET`) and
+spokes with a trunk link to it (`"trunk": true` in the links file). Spokes open a call
+to the core for each channel their nodes are in, on demand, so a channel is shared by
+every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
+announcements, amp-central), and a channel is only idle when it is quiet on every hub.
+Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
 - Builds need libopus (`libopus-dev`).
 
 ## 2026-02-25

@@ -229,6 +229,7 @@ int main(int argc, const char** argv) {
         else if (!linksFile.all().empty())
             log.info("%u permanent link(s) from %s", (unsigned)linksFile.all().size(), file);
         bridge10.setLinks(&linksFile);
+
         if (getenv("AMP_DTMF_LINK_NODES") != 0 && getenv("AMP_DTMF_LINK_NODES")[0] != 0) {
             std::vector<std::string> nodes;
             std::string s = getenv("AMP_DTMF_LINK_NODES"), t;
@@ -294,6 +295,35 @@ int main(int argc, const char** argv) {
         0, 0, 
         LINE_ID_BRIDGE, PUBLIC_USER, iax2CallSpace, MAX_CALLS);
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
+    {
+        // Shared channels: trunks between hubs. A hub with a trunk link (in the links
+        // file) is a spoke; a hub with AMP_TRUNK_SPOKES is the core they dial.
+        auto envs = [](const char* n, const char* d) { 
+            return std::string(getenv(n) && getenv(n)[0] ? getenv(n) : d); };
+        std::vector<std::string> spokes;
+        {
+            std::string s = envs("AMP_TRUNK_SPOKES", ""), t;
+            for (char c : s + ",") {
+                if (c == ',' || c == ' ') { if (!t.empty()) spokes.push_back(t); t.clear(); }
+                else t += c;
+            }
+        }
+        bool isSpoke = false;
+        for (const auto& l : linksFile.all())
+            isSpoke |= l.trunk;
+        const std::string trunkSecret = envs("AMP_TRUNK_SECRET", "");
+        if (!spokes.empty() && isSpoke)
+            log.error("This hub has a trunk link and AMP_TRUNK_SPOKES: hubs are a star, so it "
+                "won't take channel calls from spokes (it is a spoke itself)");
+        if (!spokes.empty() && trunkSecret.empty())
+            log.error("AMP_TRUNK_SPOKES is set but AMP_TRUNK_SECRET isn't: no trunks");
+        iax2Channel1.setTrunk(envs("AMP_TRUNK_USER", "amptrunk"), trunkSecret, spokes, 
+            !spokes.empty() && !isSpoke);
+        if (!spokes.empty() && !isSpoke && !trunkSecret.empty())
+            log.info("Trunk core for %u spoke(s)", (unsigned)spokes.size());
+        if (getenv("AMP_TRUNK_CHANNEL_IDLE_SEC") && getenv("AMP_TRUNK_CHANNEL_IDLE_SEC")[0])
+            bridge10.setTrunkChannelIdleSec((unsigned)std::max(1, atoi(getenv("AMP_TRUNK_CHANNEL_IDLE_SEC"))));
+    }
     //iax2Channel0.setTrace(true);
     iax2Channel1.setPrivateKey(getenv("AMP_PRIVATE_KEY"));
     iax2Channel1.setASLDNSRoot(getenv("AMP_ASL_DNS_ROOT"));

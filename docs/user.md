@@ -194,6 +194,46 @@ nodes hear).
 `*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
 `AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
 
+# Shared Channels Between Hubs
+
+Several hubs can share their channels, so that a node on one hub that goes to channel 2
+hears everyone in channel 2 on all of them. The hubs are a star: one **core** and any
+number of **spokes**, each linked to the core by a **trunk**.
+
+         506310 (spoke) ──trunk──┐
+                                 ├── 506317 (core)
+         506311 (spoke) ──trunk──┘
+
+On the core, in `/etc/amp-hub.env`:
+
+    AMP_TRUNK_SPOKES=506310,506311
+    AMP_TRUNK_SECRET=<a long random secret>
+
+On each spoke, the trunk is a permanent link to the core with `"trunk": true` and a
+target that logs in with the trunk user and the same secret (`AMP_LINKS_FILE`):
+
+    {"links": [{"node": "506317", "mode": "T", "trunk": true,
+                "target": "iax:amptrunk@core.example.com:4569/506317,<the secret>"}]}
+
+The trunk carries the main channel like any link. When one of a spoke's nodes goes to
+channel N, the spoke opens another call to the core for that channel (it dials
+`506317+chN`), and closes it `AMP_TRUNK_CHANNEL_IDLE_SEC` (default 60) after the last of
+its nodes has left. The core mixes each channel's calls together, so everyone in the
+channel hears everyone else in it and nobody hears themselves. Use the same 
+`AMP_CHANNEL_MAX` on every hub.
+
+- The hubs tell each other who is in each channel. "You are now in channel 2" counts the
+  nodes on the other hubs too, `amp-hub-rx channels` lists everyone in every channel
+  network-wide, and amp-central shows it.
+- A channel only counts as idle (`AMP_CHANNEL_IDLE_SEC`) when nobody has talked in it on
+  any of the hubs.
+- Channel calls aren't nodes: they don't show in `RPT_LINKS`, allmon3 or the AllStarLink
+  stats, can't be moved, and aren't counted. `amp-hub-rx calls` shows them as "trunk ch N".
+- Trunks always log in with the secret (user `AMP_TRUNK_USER`, default `amptrunk`), in
+  any `AMP_IAX_AUTHMODE`. The core only takes channel calls from the nodes in
+  `AMP_TRUNK_SPOKES`. A hub that has a trunk link is a spoke, and won't act as a core 
+  as well, so the trunks can't make a loop.
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:
