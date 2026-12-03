@@ -452,8 +452,10 @@ int main(int argc, const char** argv) {
                 } else
                     log.error("Unable to load app greeting %s: %s", file, err.c_str());
             }
-            if (!haveFile && env.get("APP_GREETING_TEXT")) {
-                bridge.setAppGreetingText(env.get("APP_GREETING_TEXT"), delayMs);
+            // (APP_GREETING_TEXT_ALONE: said instead when the caller is the only one)
+            if (!haveFile && (env.get("APP_GREETING_TEXT") || env.get("APP_GREETING_TEXT_ALONE"))) {
+                bridge.setAppGreetingText(env.str("APP_GREETING_TEXT", ""), delayMs,
+                    env.str("APP_GREETING_TEXT_ALONE", ""));
                 log.info("Node %s: app greeting in words after %u ms", num, delayMs);
             }
         }
@@ -591,6 +593,21 @@ int main(int argc, const char** argv) {
                 n.central.reset();
             }
         }
+    }
+
+    // A link between two of this hub's nodes (ex: EchoLink's node and the conference)
+    // isn't a connection of its own: the stations on the other node are counted
+    for (auto& n : nodes) {
+        vector<string> others;
+        for (const auto& o : nodes)
+            if (o.get() != n.get())
+                others.push_back(o->number);
+        n->bridge->setOwnNodes(others, [&nodes](const string& num) {
+            for (const auto& o : nodes)
+                if (o->number == num)
+                    return o->bridge->stations();
+            return 0u;
+        });
     }
 
     // Setup the IAX line: one port for every node, the called number picks the node

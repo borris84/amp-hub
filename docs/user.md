@@ -215,7 +215,8 @@ the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
 `PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`,
-`TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_DELAY_MS` and the
+`TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_TEXT_ALONE`,
+`APP_GREETING_DELAY_MS` and the
 `PARROT_...` settings. Some are never shared (`AMP_NODE<n>_GREETING` is each node's own too):
 
 | Setting | Node 0 | Other nodes |
@@ -376,6 +377,22 @@ gets the changes when it comes back. To start, import a hub's lists on the Lists
 (or add an entry); until then amp-central doesn't touch the hubs' lists. Each hub keeps
 its own policies. Changes made on a hub directly are replaced by amp-central's lists the
 next time it sends them, so make them in amp-central.
+
+# Greeting App Callers
+
+Callers who come in through an app (ASL App Authentication: RepeaterPhone, DVSwitch
+Mobile, ...) can be greeted, after `AMP_APP_GREETING_DELAY_MS` (3000 by default), with a
+sound file (`AMP_APP_GREETING_FILE`) or with words. Only app callers hear it: not nodes,
+not EchoLink stations, not links. The words can say how many are connected, with one
+text for when there are others and one for when the caller is alone:
+
+    AMP_APP_GREETING_TEXT="This is the blind hams east coast hub. There are $links stations connected."
+    AMP_APP_GREETING_TEXT_ALONE="This is the blind hams east coast hub. You are currently the only connected station."
+
+`$links` is how many are connected, the caller included (so the alone text is used when
+it would be 1); a link to another node of this hub, such as EchoLink's node, counts as
+the stations on that node. `$node` is the node's number and `$callsign` the caller's
+call sign. Without the alone text, the first is said then too.
 
 # Nodes That Bridge Others To Us
 

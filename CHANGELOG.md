@@ -111,6 +111,10 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `libgsm1-dev` to build).
 - EchoLink calls end a transmission on a whole packet, with silence from
 the call's own encoder (a steady tone after other padding came out quiet).
+- App greeting words for a caller who is alone (`AMP_APP_GREETING_TEXT_ALONE`), so the
+greeting can leave the number out or say "you are the only one connected". `$links`
+counts the stations on another node of this hub that is linked (ex: EchoLink's) instead
+of the link itself.
 - The hub's own nodes always get through each other's allow/deny lists (so EchoLink's
 node can have an allowlist for stations and still be linked to the conference).
 - A node on the same port can be linked by its number alone (`ilink 13 1999`): it is
