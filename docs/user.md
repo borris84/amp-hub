@@ -215,7 +215,7 @@ the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
 `PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`,
-`TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_DELAY_MS` and the
+`TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_DELAY_MS` and the
 `PARROT_...` settings. Some are never shared (`AMP_NODE<n>_GREETING` is each node's own too):
 
 | Setting | Node 0 | Other nodes |

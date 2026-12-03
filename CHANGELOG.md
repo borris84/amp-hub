@@ -101,6 +101,9 @@ to the core for each channel their nodes are in, on demand, so a channel is shar
 every hub; the hubs tell each other who is in each channel (`amp-hub-rx channels`,
 announcements, amp-central), and a channel is only idle when it is quiet on every hub.
 Channel calls are hidden from ASL tools. Trunks log in with an IAX2 user and secret.
+- A spoken greeting for app callers when there is no greeting sound file
+(`AMP_APP_GREETING_TEXT`, per node `AMP_NODE<n>_APP_GREETING_TEXT`), with `$links` (the
+connections, the caller included), `$node` and `$callsign` filled in when it is spoken.
 - Several nodes on one IAX port (`AMP_NODE1_*` ... `AMP_NODE7_*`), each its own conference
 with its own links, trunk role, channels, playback, squelch trims, streams and amp-central
 connection; settings are per node or shared. Every node is registered and reported.

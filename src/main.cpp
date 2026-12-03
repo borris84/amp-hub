@@ -366,19 +366,28 @@ int main(int argc, const char** argv) {
         bridge.setGreeting(env.get("GREETING", false));
 
         // Optional sound file played to each app caller after a delay (ASL3 
-        // waits 3 seconds and then plays "connected to node ...").
-        if (env.get("APP_GREETING_FILE")) {
-            const char* file = env.get("APP_GREETING_FILE");
+        // waits 3 seconds and then plays "connected to node ..."), or words when
+        // there is no sound file ($links, $node, $callsign are filled in)
+        {
             const unsigned delayMs = (unsigned)env.getInt("APP_GREETING_DELAY_MS", 3000);
-            string err;
-            if (amp::loadAudioFile48K(file, n.appGreeting, err)) {
-                if (!err.empty())
-                    log.info("App greeting %s: %s", file, err.c_str());
-                bridge.setAppGreetingAudio(&n.appGreeting, delayMs);
-                log.info("Node %s: app greeting %s (%u ms) after %u ms", num, file, 
-                    (unsigned)n.appGreeting.size() * 20, delayMs);
-            } else
-                log.error("Unable to load app greeting %s: %s", file, err.c_str());
+            bool haveFile = false;
+            if (env.get("APP_GREETING_FILE")) {
+                const char* file = env.get("APP_GREETING_FILE");
+                string err;
+                if (amp::loadAudioFile48K(file, n.appGreeting, err)) {
+                    if (!err.empty())
+                        log.info("App greeting %s: %s", file, err.c_str());
+                    bridge.setAppGreetingAudio(&n.appGreeting, delayMs);
+                    log.info("Node %s: app greeting %s (%u ms) after %u ms", num, file, 
+                        (unsigned)n.appGreeting.size() * 20, delayMs);
+                    haveFile = true;
+                } else
+                    log.error("Unable to load app greeting %s: %s", file, err.c_str());
+            }
+            if (!haveFile && env.get("APP_GREETING_TEXT")) {
+                bridge.setAppGreetingText(env.get("APP_GREETING_TEXT"), delayMs);
+                log.info("Node %s: app greeting in words after %u ms", num, delayMs);
+            }
         }
 
         // Icecast streams (AMP_ICECAST_<n>_*, or AMP_NODE<i>_ICECAST_<n>_* for the
