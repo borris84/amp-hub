@@ -756,6 +756,65 @@ caller's node number, or the call sign if the caller is an app. It is off unless
 turn it on. Nothing deletes the files; they take about 60 MB an hour of talking at 8 kHz,
 115 MB at 16 kHz and 350 MB at 48 kHz.
 
+# Recording What Is Heard On A Node (Archive)
+
+A node can record what is heard on it: everybody in its main channel, mixed, and the
+node's own playback, much like app_rpt's `archivedir`. It is set up per node in
+`/etc/amp-hub.env` (`AMP_ARCHIVE...` for the first node, `AMP_NODE1_ARCHIVE...` and
+so on for the others):
+
+    AMP_ARCHIVE=ON              # ON: recording from the start; OFF (default): until
+                                # it is turned on; NEVER: it can't be turned on
+    AMP_ARCHIVE_MODE=TRANSMISSION
+    AMP_ARCHIVE_FORMAT=NATIVE
+
+* **When:** `ON` records from the moment the hub starts, but it can still be turned
+  off and on. `OFF` (the default) doesn't record until someone turns it on. `NEVER`
+  can't be turned on at all, for a node that must never be recorded. Turning it on
+  or off lasts until the hub restarts, then the setting applies again.
+* **Turning it on and off:** `amp-hub-rx "archive on"` / `"archive off"`, or the
+  Archive page of amp-central (operators). `amp-hub-rx archive` says what it is
+  doing, `archive list` lists the recordings and `archive delete <file>` deletes one.
+* **Files:** with `TRANSMISSION` (the default) a file is made for each transmission:
+  it starts when anybody is heard and ends after `AMP_ARCHIVE_HANG_MS` (2000) of
+  quiet. With `CONTINUOUS` everything goes into one file without the quiet between
+  transmissions (`AMP_ARCHIVE_GAP_MS` of it is kept, default none). A new file starts
+  each day (`AMP_ARCHIVE_ROTATE=HOUR`: each hour), or after `AMP_ARCHIVE_IDLE_SEC`
+  (600) with nothing heard. Files are named `YYYY-MM-DD-HH-MM-SS-<who>.wav` (local
+  time, when they started), where who is the first caller heard, or the node for
+  continuous files, and go in `AMP_ARCHIVE_DIR` (default
+  `/var/lib/amp-hub/recordings/<node>`).
+* **Format:** `NATIVE` (the default) is mono at the highest CODEC rate of the callers
+  heard in that file: 8 kHz if they were all on ulaw, 16 kHz with a G.722 or 16K
+  linear caller, 48 kHz with Opus or 48K linear (or the node's playback). `STEREO`
+  is the same with each caller placed as in the Icecast stream, fixed positions
+  included (see Fixed Stereo Positions In The Stream). `8K` is 8 kHz 16-bit mono.
+* **Space:** the oldest files are deleted to keep the folder under
+  `AMP_ARCHIVE_MAX_MB` (default 5000) and to remove files older than
+  `AMP_ARCHIVE_DAYS` (default 30). Either can be 0 for no limit. An hour of talking
+  takes about 60 MB at 8 kHz, 115 MB at 16 kHz and 350 MB at 48 kHz (twice that in
+  stereo).
+* **Downloading:** amp-central's Archive page lists each hub's recordings, and
+  operators can download them there. The hub sends the file over the connection it
+  already keeps to amp-central, so nothing is opened on the hub. A hub with
+  `AMP_CENTRAL_WRITE=OFF` doesn't send recordings.
+
+A file that was being made when the hub stopped is finished when it starts again
+(at 48 kHz, since the callers' rates aren't known any more).
+
+## A node of its own that records whatever it is connected to
+
+Like an ASL node with `archivedir` that you connect to another node to record it,
+give the hub a node just for this and turn its archive on:
+
+    AMP_NODE1_NUMBER=506399
+    AMP_NODE1_PASSWORD=...
+    AMP_NODE1_ARCHIVE=ON
+
+Then connect it to the node to record (`rpt cmd 506399 ilink 3 <node>`, or from
+amp-central or DTMF), and drop the link to stop. While it is connected it records
+each transmission it hears.
+
 # Changing What The Parrot Says
 
 The hub's parrot (DTMF *76) says something about a caller's recording and then

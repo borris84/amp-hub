@@ -75,6 +75,8 @@
 #include "EchoLinkDirectory.h"
 #include "LineEchoLink.h"
 #include "PrivateNodes.h"
+#include "NodeArchive.h"
+#include "StreamMixer.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
 
@@ -173,6 +175,7 @@ struct HubNode {
     unique_ptr<amp::StreamService> streams;
 #endif
     unique_ptr<amp::CentralLink> central;
+    unique_ptr<amp::NodeArchive> archive;
 };
 
 int main(int argc, const char** argv) {
@@ -500,6 +503,42 @@ int main(int argc, const char** argv) {
         if (env.get("ICECAST_1_HOST", false))
             log.warn("Icecast streaming is not available in this build (needs libmp3lame and libshout)");
 #endif
+
+        // The archive (AMP_ARCHIVE / AMP_NODE<i>_ARCHIVE...): what is heard on the 
+        // node, as WAV files. Off unless ARCHIVE=ON, but it can be turned on and off.
+        {
+            amp::NodeArchive::Config cfg;
+            string err;
+            if (!amp::NodeArchive::configFrom([&env](const string& name) {
+                    return env.str(name.c_str(), "", false); }, n.number, cfg, err)) {
+                log.error("Node %s: archive: %s (the archive is off)", num, err.c_str());
+                cfg.policy = amp::NodeArchive::Policy::NEVER;
+            }
+            n.archive = make_unique<amp::NodeArchive>(log);
+            if (n.archive->start(cfg, err)) {
+                // The same stereo places as the stream
+                std::map<string, float> positions;
+#ifdef AMP_ICECAST
+                positions = n.streams->mixer().getPositions();
+#endif
+                if (positions.empty() && env.get("STREAM_POSITIONS", false)) {
+                    vector<string> perr;
+                    positions = amp::StreamMixer::parsePositions(env.str("STREAM_POSITIONS", "", false), perr);
+                }
+                n.archive->setPositions(positions);
+                bridge.addTap(n.archive.get());
+                amp::NodeArchive* a = n.archive.get();
+                n.commands->addExtension("archive",
+                    "archive                         Whether what is heard is recorded, and how\n"
+                    "archive on|off                  Start or stop recording\n"
+                    "archive list [n]                The newest recordings (archive json [n]: as JSON)\n"
+                    "archive delete <file>           Delete a recording\n",
+                    [a](const vector<string>& w, bool canChange) { return a->command(w, canChange); });
+            } else {
+                log.error("Node %s: archive not started: %s", num, err.c_str());
+                n.archive.reset();
+            }
+        }
     }
 
     // The node list is only needed (and fetched) when a node checks for bridging
@@ -625,6 +664,13 @@ int main(int argc, const char** argv) {
             n.central = std::make_unique<amp::CentralLink>(log, *n.commands, n.stats, n.number,
                 std::string("Ampersand amp-hub ") + VERSION);
             n.central->setLists(&n.lists);
+            if (n.archive) {
+                amp::NodeArchive* a = n.archive.get();
+                n.central->setFileReader([a](const string& name, uint64_t off, size_t len,
+                    string& data, uint64_t& size, string& err) {
+                    return a->read(name, off, len, data, size, err); });
+                n.central->addStatus("archive", [a]() { return a->statusJson(); });
+            }
             std::string err;
             if (!n.central->start(genv("AMP_CENTRAL_URL"), token, genv("AMP_CENTRAL_CA_FILE"),
                 genv("AMP_CENTRAL_WRITE") != "OFF", err)) {
@@ -831,8 +877,12 @@ int main(int argc, const char** argv) {
     // A stereo positions file changed by hand is read again
     TimerTask positionsTimer(log, clock, 2, [&nodes]() {
         for (auto& n : nodes)
-            if (n->streams)
+            if (n->streams) {
                 n->streams->reloadPositionsIfChanged();
+                // (the archive's stereo places follow the stream's)
+                if (n->archive)
+                    n->archive->setPositions(n->streams->mixer().getPositions());
+            }
     });
 #endif
 

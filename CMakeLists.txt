@@ -89,6 +89,8 @@ add_executable(amp-hub
   amp-core/src/AmiServer.cpp
   amp-core/src/NodeDirectory.cpp
   amp-core/src/CentralLink.cpp
+  amp-core/src/NodeArchive.cpp
+  amp-core/src/StreamMixer.cpp
   amp-core/src/BridgeCall.cpp
   amp-core/src/BridgeIn.cpp
   amp-core/src/BridgeOut.cpp
@@ -182,7 +184,6 @@ find_path(AMP_SHOUT_INCLUDE shout/shout.h HINTS /opt/homebrew/include /usr/local
 if (AMP_LAME_LIB AND AMP_SHOUT_LIB AND AMP_LAME_INCLUDE AND AMP_SHOUT_INCLUDE)
   message(STATUS "Icecast streaming enabled")
   target_sources(amp-hub PRIVATE
-    amp-core/src/StreamMixer.cpp
     amp-core/src/StreamConfig.cpp
     amp-core/src/StreamService.cpp
     amp-core/src/Mp3Encoder.cpp

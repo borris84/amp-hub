@@ -2,6 +2,13 @@
 
 ## Unreleased (borris84 fork)
 
+- Recording what is heard on a node (`AMP_ARCHIVE`, `AMP_NODE<n>_ARCHIVE`, like
+app_rpt's archivedir): a WAV file for each transmission, or continuous files without
+the quiet; mono at the callers' highest CODEC rate, stereo with the stream's
+positions, or 8 kHz. Turned on and off with `amp-hub-rx archive on|off` or from
+amp-central, which also lists the recordings and downloads them through the hub's
+connection. Old files are deleted past a size and an age limit.
+
 - Upgrade to the current amp-core (Asterisk-compatible codec negotiation,
 64-bit codec masks, ASL App Authentication).
 - Optional CODECs, off by default: 48K linear (`AMP_CODEC_SLIN48`, 
