@@ -111,6 +111,10 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `libgsm1-dev` to build).
 - EchoLink calls end a transmission on a whole packet, with silence from
 the call's own encoder (a steady tone after other padding came out quiet).
+- The example settings (`etc/amp-hub.env`, which the installer starts from) have
+`AMP_IAX_AUTHMODE=REQUIRED`: callers have to be registered with AllStarLink (the
+program's own default was already REQUIRED). An existing /etc/amp-hub.env is kept as
+it is: change it there.
 - ElevenLabs speech (`AMP_TTS_ENGINE=ELEVENLABS`, `AMP_ELEVENLABS_API_KEY`,
 `AMP_ELEVENLABS_VOICE_ID`, `AMP_ELEVENLABS_MODEL`, default eleven_v4_turbo), 48 kHz PCM,
 phrases said before kept; Piper when it fails.
