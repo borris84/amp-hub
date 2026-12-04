@@ -16,6 +16,11 @@
 #
 cmake_minimum_required(VERSION 3.13)
 project(ampersand C CXX ASM)
+
+# A release build is given its version (the release workflow passes the tag)
+if(AMP_RELEASE_VERSION)
+  add_compile_definitions(AMP_RELEASE_VERSION="${AMP_RELEASE_VERSION}")
+endif()
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 23)
 

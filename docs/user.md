@@ -8,6 +8,18 @@ Send comments/questions to Bruce MacKinnon (KC1FSZ) using the e-mail address in 
 This is experimental work that explores the potential of ASL linking 
 without the use of the Asterisk PBX system. [Project documentation is here](https://mackinnon.info/ampersand/). 
 
+> [!IMPORTANT]
+> **To install this fork** (with the features in its CHANGELOG), on Debian 13 (amd64 or
+> arm64) run:
+>
+>     curl -fsSL https://borris84.github.io/ampersand/install.sh | sudo bash
+>
+> It asks what to install and the few settings needed, and installs it as a service.
+> Run it again to upgrade. See <https://borris84.github.io/ampersand/>.
+>
+> The packages linked below (and the steps that use them) are upstream Ampersand's,
+> without this fork's changes.
+
 # Things You Need To Deploy
 
 These instructions assume you are starting from nothing except:

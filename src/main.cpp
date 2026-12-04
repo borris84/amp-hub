@@ -93,7 +93,12 @@
 using namespace std;
 using namespace kc1fsz;
 
+// A release build is given its version (cmake -DAMP_RELEASE_VERSION=...)
+#ifdef AMP_RELEASE_VERSION
+static const char* VERSION = AMP_RELEASE_VERSION;
+#else
 static const char* VERSION = "20260404.0";
+#endif
 static const char* PUBLIC_USER = "radio";
 // Up to this many nodes share the IAX port (AMP_NODE0_*, AMP_NODE1_*, ...)
 static const unsigned MAX_NODES = 8;

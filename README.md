@@ -4,6 +4,15 @@ by [Bruce MacKinnon KC1FSZ](https://www.qrz.com/db/KC1FSZ).
 
 Thanks to Frank (KG9M) for his assistance with design and testing.
 
+> [!IMPORTANT]
+> **To install this fork** (with the features in its CHANGELOG), on Debian 13 (amd64 or
+> arm64) run:
+>
+>     curl -fsSL https://borris84.github.io/ampersand/install.sh | sudo bash
+>
+> It asks what to install and the few settings needed, and installs it as a service.
+> Run it again to upgrade. See <https://borris84.github.io/ampersand/>.
+
 > [!Important]
 >
 > If you're looking for the install/user guide [it can be found here](docs/user.md).

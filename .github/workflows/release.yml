@@ -1,0 +1,64 @@
+# Builds amp-hub for Debian 13 (amd64 and arm64) and publishes a GitHub release with
+# the tarballs that the installer (https://borris84.github.io/ampersand/) uses.
+# Push a tag like v2026.12.04 to release; "Run workflow" builds without releasing.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build in Debian 13
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          [ "$GITHUB_REF_TYPE" = tag ] || VERSION=0.0.${GITHUB_RUN_NUMBER}-test
+          docker run --rm -v "$PWD":/src -w /src -e VERSION=$VERSION -e ARCH=${{ matrix.arch }} debian:trixie bash -c '
+            set -e
+            apt-get update -qq
+            apt-get install -y -qq git cmake build-essential xxd wget ca-certificates \
+              libasound2-dev libcurl4-gnutls-dev libusb-1.0-0-dev libopus-dev libgsm1-dev \
+              libmp3lame-dev libshout3-dev > /dev/null
+            git config --global --add safe.directory "*"
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAMP_RELEASE_VERSION=$VERSION
+            cmake --build build -j$(nproc) --target amp-hub amp-hub-rx piper_voice
+            scripts/package-release.sh $VERSION $ARCH build dist'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amp-hub-${{ matrix.arch }}
+          path: dist/*.tar.gz
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes "Debian 13 (amd64, arm64). Install with: curl -fsSL https://borris84.github.io/ampersand/install.sh | sudo bash" \
+            *.tar.gz SHA256SUMS
