@@ -487,6 +487,55 @@ The settings (the call sign and password are the ones EchoLink validated for you
   <number|call>`, `echolink connect <number|call>`, `echolink drop <number|call>`,
   `echolink chat <text>`.
 
+# Private Nodes
+
+With `AMP_IAX_AUTHMODE=REQUIRED` a node that calls in has to be registered with
+AllStarLink (its key, or the address its number is registered at). Private nodes, which
+aren't, can be listed the way rpt.conf's `[nodes]` lists them: the node number and the
+URI it is reached at. The same entry works both ways:
+
+- **calling it:** `ilink 3 1999` (and the links file) goes to that URI;
+- **its calls:** a call that says it is 1999 is let in if it comes from that URI's host
+  (a host name is looked up again every 5 minutes), and refused if it doesn't.
+
+    amp-hub-rx "private put 1999 radio@192.0.2.5:4569/1999,NONE"
+    amp-hub-rx "private del 1999"
+    amp-hub-rx private            # the table, with the addresses the hosts are at
+
+They are kept in `AMP_PRIVATE_NODES_FILE` (default `/var/lib/amp-hub/private-nodes.json`),
+which can be written by hand and is read again when it changes:
+
+    {"nodes": {"1999": "iax:radio@192.0.2.5:4569/1999,NONE"}}
+
+The allow/deny lists still apply to private nodes.
+
+**One node open, the others not** (the `x` of extensions.conf): `AMP_NODE<n>_AUTHMODE=OPEN`
+lets unregistered nodes call that node while the others follow `AMP_IAX_AUTHMODE`
+(`AMP_NODE<n>_AUTHMODE=REQUIRED` does the opposite). The hub's own nodes always take
+each other's calls (ex: the link to EchoLink's node).
+
+# Back Door Numbers
+
+A back door number is another number for a node, for a node that shouldn't get
+everything the node has to tell, for example a large legacy (HamVoIP) node during a net
+with 200 connections, which a "telemetry storm" is too much for:
+
+    AMP_BACKDOOR_NODES=1666        # node 0; AMP_NODE<n>_BACKDOOR_NODES for the others
+
+The legacy node connects to 1666 (in its rpt.conf:
+`506310=radio@506310.nodes.allstarlink.org:4569/1666,NONE`). Then:
+
+- **Audio** goes both ways: a call to 1666 is in 506310's conference.
+- **What it is told:** that it is connected to 1666, and of the other nodes connected to
+  1666 in its link list: nothing about 506310's other links, no announcements (no
+  greeting, no "node ... connected"), no text. (What is meant for it alone still is,
+  ex: an RX timeout.)
+- **What everyone else sees:** the nodes on 1666 are 506310's own links, in the link
+  lists 506310's other links are told, in `calls`, allmon3, amp-central and the stats
+  AllStarLink gets.
+- **The rules** are 506310's: the same authentication and allow/deny lists. A node on a
+  back door isn't checked for bridging (it is there to bring its network in).
+
 # Links To Other Nodes
 
 The hub can connect out to other nodes, with app_rpt's `ilink` functions:

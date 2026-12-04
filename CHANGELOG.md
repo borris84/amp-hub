@@ -111,6 +111,17 @@ them (node number 3 + 6 digits, or call sign); several at once up to
 `libgsm1-dev` to build).
 - EchoLink calls end a transmission on a whole packet, with silence from
 the call's own encoder (a steady tone after other padding came out quiet).
+- Private nodes (rpt.conf's [nodes]): `private put <node> <uri>`, kept in
+`AMP_PRIVATE_NODES_FILE`; called at their URI and let in from their host even with
+`AMP_IAX_AUTHMODE=REQUIRED`.
+- A node's own authentication mode (`AMP_NODE<n>_AUTHMODE=OPEN|REQUIRED`).
+- Back door numbers (`AMP_BACKDOOR_NODES`): calls to them are in the node's conference
+but only told of each other (no telemetry, no link list of the node), and are the node's
+own links for everyone else; not checked for bridging.
+- Fixed: the hub's own nodes now take each other's calls with `AMP_IAX_AUTHMODE=REQUIRED`
+(the link to EchoLink's node never came up), and a link from another of the hub's nodes
+isn't checked for bridging (it was warned, then dropped).
+- A bare "L" (an empty link list) from a node no longer has a length of -2.
 - A connected caller is dropped within a second when the allow/deny lists stop letting it
 in (callers that came in only: not our links, trunks or the hub's own nodes); EchoLink
 stations against EchoLink's lists the same way.

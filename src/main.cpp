@@ -74,6 +74,7 @@
 #include "NodeDatabase.h"
 #include "EchoLinkDirectory.h"
 #include "LineEchoLink.h"
+#include "PrivateNodes.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
 
@@ -565,6 +566,25 @@ int main(int argc, const char** argv) {
         }
     }
 
+    // Private nodes (rpt.conf's [nodes]): called at their URI, let in from their host
+    amp::PrivateNodes privateNodes(log);
+    {
+        const char* f = getenv("AMP_PRIVATE_NODES_FILE");
+        string err;
+        if (!privateNodes.load(f && f[0] ? f : "/var/lib/amp-hub/private-nodes.json", err))
+            log.error("Private nodes not loaded: %s", err.c_str());
+        else if (!privateNodes.all().empty())
+            log.info("%u private node(s)", (unsigned)privateNodes.all().size());
+        privateNodes.start();
+        for (auto& n : nodes)
+            n->commands->addExtension("private",
+                "private [show]                  Private nodes: number, URI, address\n"
+                "private put <node> <uri>        Add one (ex: radio@192.0.2.5:4569/1999,NONE)\n"
+                "private del <node>              Remove one\n",
+                [&privateNodes](const vector<string>& w, bool canChange) { 
+                    return privateNodes.command(w, canChange); });
+    }
+
     control.startFromEnv("/run/amp-hub/control.sock");
 
     // The Asterisk Manager Interface (for allmon3), when there are users for it.
@@ -622,9 +642,28 @@ int main(int argc, const char** argv) {
     }
 
     // Setup the IAX line: one port for every node, the called number picks the node
+    // A node's back door numbers (AMP_NODE<n>_BACKDOOR_NODES): calls to them are in
+    // the node's conference but only hear of each other (no telemetry)
+    vector<pair<string, string>> backdoors;
+    for (const auto& n : nodes)
+        for (const string& b : splitList(n->env.str("BACKDOOR_NODES", "", false))) {
+            bool clash = false;
+            for (const auto& o : nodes)
+                clash |= o->number == b;
+            for (const auto& o : backdoors)
+                clash |= o.first == b;
+            if (clash)
+                log.error("Back door number %s is a node or another back door already: not used", b.c_str());
+            else {
+                backdoors.push_back({ b, n->number });
+                log.info("Node %s: back door number %s", n->number.c_str(), b.c_str());
+            }
+        }
     string numberList;
     for (const auto& n : nodes)
         numberList += (numberList.empty() ? "" : ",") + n->number;
+    for (const auto& b : backdoors)
+        numberList += "," + b.first;
     amp::NumberAuthorizerStd destVal(numberList.c_str());
     amp::NumberAuthorizerStd sourceVal(getenv("AMP_IAX_ALLOWLIST"));
     // IMPORTANT: The directed POKE feature is turned on here!
@@ -635,8 +674,30 @@ int main(int argc, const char** argv) {
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
     for (const auto& n : nodes)
         iax2Channel1.setNodeLine(n->number, n->lineId);
+    for (const auto& b : backdoors)
+        for (const auto& n : nodes)
+            if (n->number == b.second) {
+                iax2Channel1.setNodeLine(b.first, n->lineId);
+                iax2Channel1.setBackdoor(b.first, b.second);
+            }
+    // A node of its own authentication mode (AMP_NODE<n>_AUTHMODE): ex: one that takes
+    // unregistered nodes while the others don't
+    for (const auto& n : nodes) {
+        const string m = n->env.str("AUTHMODE", "", false);
+        if (m == "OPEN" || m == "REQUIRED") {
+            iax2Channel1.setNodeAuthMode(n->number, m == "OPEN" ? 1 : 2);
+            log.info("Node %s: authentication %s", n->number.c_str(), m.c_str());
+        } else if (!m.empty())
+            log.error("Node %s: AUTHMODE is OPEN or REQUIRED", n->number.c_str());
+    }
+    iax2Channel1.setPrivateNodes(&privateNodes);
     // Each node's allow/deny lists decide who may connect to it
-    iax2Channel1.setAdmission([&nodes](const string& localNode, bool app, const string& who, string& why) {
+    iax2Channel1.setAdmission([&nodes, &backdoors](const string& calledNode, bool app, const string& who, string& why) {
+        // (a back door number is its node's)
+        string localNode = calledNode;
+        for (const auto& b : backdoors)
+            if (b.first == calledNode)
+                localNode = b.second;
         // (this hub's own nodes, linked to each other: ex: EchoLink's node, whose
         // lists are for EchoLink stations)
         if (!app)
@@ -767,8 +828,17 @@ int main(int argc, const char** argv) {
     });
 #endif
 
+    // The private nodes file, changed by hand, is read again
+    TimerTask privateTimer(log, clock, 2, [&log, &privateNodes]() {
+        string err;
+        if (privateNodes.reloadIfChanged(err))
+            log.info("Private nodes read again (%u)", (unsigned)privateNodes.all().size());
+        else if (!err.empty())
+            log.error("Private nodes file not used, the table stays as it was: %s", err.c_str());
+    });
+
     // Main loop        
-    vector<Runnable2*> tasks2 = { &iax2Channel1, &voter19 };
+    vector<Runnable2*> tasks2 = { &iax2Channel1, &voter19, &privateTimer };
 #ifdef AMP_ICECAST
     tasks2.push_back(&positionsTimer);
 #endif
