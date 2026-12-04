@@ -398,6 +398,33 @@ gets the changes when it comes back. To start, import a hub's lists on the Lists
 its own policies. Changes made on a hub directly are replaced by amp-central's lists the
 next time it sends them, so make them in amp-central.
 
+# Speech
+
+What the hub says (greetings, warnings, announcements) comes from Piper, on the hub
+itself, or from ElevenLabs:
+
+    AMP_TTS_ENGINE=ELEVENLABS
+    AMP_ELEVENLABS_API_KEY=sk_...
+    AMP_ELEVENLABS_VOICE_ID=<the voice ID from your ElevenLabs voice library>
+    AMP_ELEVENLABS_MODEL=eleven_v4_turbo     # the default
+
+- The hub asks for 48 kHz PCM, so nothing is lost on the way.
+- What was said before (the last 64 phrases) is kept, so a greeting isn't paid for
+  every time.
+- If ElevenLabs can't be reached or says no (a wrong key, no credits, a model the
+  account can't use), the hub logs why and Piper says it instead.
+- The text that is spoken goes to ElevenLabs (node numbers, call signs), and the key is
+  in the settings file: keep that file readable by root only.
+
+Whichever it comes from, speech is brought to **-23 LUFS** (EBU R 128: the loudness
+is measured over the whole phrase, with BS.1770's gates), with the peaks kept under
+-1 dBFS, so every voice is as loud as the others. `AMP_TTS_LUFS=-20` sets another
+loudness, `AMP_TTS_LUFS=OFF` leaves speech as it comes.
+
+**"Node ... connected/disconnected"** is only said to the callers who just gave a
+link command (`*3`, `ilink`), never to everyone, and is off unless
+`AMP_LINK_ANNOUNCEMENTS=ON`.
+
 # Greeting App Callers
 
 Callers who come in through an app (ASL App Authentication: RepeaterPhone, DVSwitch

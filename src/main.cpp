@@ -433,6 +433,9 @@ int main(int argc, const char** argv) {
         directory.add(n.number, n.commands, &n.stats);
 
         bridge.setGreeting(env.get("GREETING", false));
+        // "Node ... connected/disconnected" to the callers who gave a command: off
+        // unless AMP_LINK_ANNOUNCEMENTS=ON
+        bridge.setLinkAnnouncements(env.str("LINK_ANNOUNCEMENTS", "OFF") == "ON");
 
         // Optional sound file played to each app caller after a delay (ASL3 
         // waits 3 seconds and then plays "connected to node ..."), or words when
