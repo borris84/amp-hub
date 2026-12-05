@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- Parrot: a transmission is everything from key-up to unkey, sound or not. A
+transmission with no sound in it (a broken audio path) now gets "nothing heard" or
+the level 0 sound instead of no reply; kerchunks (under `AMP_PARROT_MIN_RECORD_MS`
+of transmission) still get none. The level is measured on the whole transmission,
+the playback still starts at the first sound.
+
 - Recording what is heard on a node (`AMP_ARCHIVE`, `AMP_NODE<n>_ARCHIVE`, like
 app_rpt's archivedir): a WAV file for each transmission, or continuous files without
 the quiet; mono at the callers' highest CODEC rate, stereo with the stream's
