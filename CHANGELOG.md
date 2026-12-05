@@ -2,6 +2,8 @@
 
 ## Unreleased (borris84 fork)
 
+- Parrot: the greeting says mu-law as "mew law" (ElevenLabs read "mulaw" as "moolaw").
+
 - Parrot: a transmission is everything from key-up to unkey, sound or not. A
 transmission with no sound in it (a broken audio path) now gets "nothing heard" or
 the level 0 sound instead of no reply; kerchunks (under `AMP_PARROT_MIN_RECORD_MS`
