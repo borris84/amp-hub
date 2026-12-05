@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- No click at the start of a transmission: the last few ms of a caller's previous
+transmission (held by the loss concealment, the resampler and the G.722/G.726/GSM
+decoders) were heard at the start of its next one, and the same when sending.
+
 - Parrot: the greeting says mu-law as "mew law" (ElevenLabs read "mulaw" as "moolaw").
 
 - Parrot: a transmission is everything from key-up to unkey, sound or not. A
