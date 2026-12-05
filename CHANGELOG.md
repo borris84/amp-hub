@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- Parrot: DTMF 4 plays a calibration tone (1 kHz at -16 dBFS peak) until DTMF 4 again,
+or for a minute.
+
 - Parrot: at level 1 (very low) all of the recording is played back (it may be too
 quiet for the start of the sound to be found). The session limit is no longer counted as
 a timeout in the AllStarLink stats; a transmission cut off after 10 minutes is.
