@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- Parrot: at level 1 (very low) all of the recording is played back (it may be too
+quiet for the start of the sound to be found). The session limit is no longer counted as
+a timeout in the AllStarLink stats; a transmission cut off after 10 minutes is.
+
 - No click at the start of a transmission: the last few ms of a caller's previous
 transmission (held by the loss concealment, the resampler and the G.722/G.726/GSM
 decoders) were heard at the start of its next one, and the same when sending.
