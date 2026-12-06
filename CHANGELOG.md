@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- DTMF `*77` turns a node's archive on and `*78` off, for the nodes in
+`AMP_DTMF_LINK_NODES` only, and only if the node's `AMP_ARCHIVE` is set to `ON` or
+`OFF` (otherwise they do nothing).
+
 - Parrot: DTMF 4 plays a calibration tone (1 kHz at -16 dBFS peak) until DTMF 4 again,
 or for a minute.
 

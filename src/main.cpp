@@ -534,6 +534,18 @@ int main(int argc, const char** argv) {
                     "archive list [n]                The newest recordings (archive json [n]: as JSON)\n"
                     "archive delete <file>           Delete a recording\n",
                     [a](const vector<string>& w, bool canChange) { return a->command(w, canChange); });
+                // DTMF *77/*78 (for the nodes in DTMF_LINK_NODES), only if ARCHIVE is set
+                // for this node (ON or OFF)
+                string policy = env.str("ARCHIVE", "", false);
+                for (char& c : policy) c = toupper((unsigned char)c);
+                if (policy == "ON" || policy == "OFF")
+                    bridge.setDtmfArchive([a](bool on) {
+                        string err;
+                        const bool was = a->isEnabled();
+                        if (!a->setEnabled(on, err))
+                            return string();
+                        return string(was == on ? "Archive is already " : "Archive ") + (on ? "on." : "off.");
+                    });
             } else {
                 log.error("Node %s: archive not started: %s", num, err.c_str());
                 n.archive.reset();

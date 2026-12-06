@@ -146,6 +146,8 @@ There are a limited number of DTMF commands supported at the moment:
 | *70      | Reports all active calls        |
 | *76      | Enter parrot mode (your connection only) |
 | *0N      | Move your connection to channel N (1 to 9) |
+| *77      | Turn the node's archive on (see below; only the nodes in `AMP_DTMF_LINK_NODES`) |
+| *78      | Turn the node's archive off |
 | *00      | Move your connection back to the main channel |
 
 # Channels
@@ -775,6 +777,11 @@ so on for the others):
 * **Turning it on and off:** `amp-hub-rx "archive on"` / `"archive off"`, or the
   Archive page of amp-central (operators). `amp-hub-rx archive` says what it is
   doing, `archive list` lists the recordings and `archive delete <file>` deletes one.
+* **By DTMF:** `*77` turns it on and `*78` off ("Archive on.", "Archive off."), the same
+  as `archive on|off`. Only the nodes in the node's `AMP_DTMF_LINK_NODES` can use them
+  (others hear "Not allowed."), and only if `AMP_ARCHIVE` (or `AMP_NODE<n>_ARCHIVE`) is
+  set to `ON` or `OFF` for that node: with no list, or no setting (or `NEVER`), they do
+  nothing.
 * **Files:** with `TRANSMISSION` (the default) a file is made for each transmission:
   it starts when anybody is heard and ends after `AMP_ARCHIVE_HANG_MS` (2000) of
   quiet. With `CONTINUOUS` everything goes into one file without the quiet between
