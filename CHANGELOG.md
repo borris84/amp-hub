@@ -2,6 +2,17 @@
 
 ## Unreleased (borris84 fork)
 
+- `AMP_NODE<n>_ASL_STAT_URL`: a node's own stats server, or `OFF` for a node that
+isn't reported to the stats server (it is still registered).
+
+- Link lists include the nodes behind each link, as app_rpt's do: a node connected
+to the hub is told of the hub's other links and of everything linked to them (so an
+app or allmon on a node two hops away sees the whole network, not just the hub's own
+links), and so are the AllStarLink stats, `rpt nodes` and AMI's `LinkedNodes`. Each node
+is listed once (a node linked to the hub directly keeps its own mode). In the stats and
+the status commands the nodes behind a monitor link show as R. A back door call is still
+only told of the other calls on its back door number, and of the nodes behind them.
+
 - DTMF `*77` turns a node's archive on and `*78` off, for the nodes in
 `AMP_DTMF_LINK_NODES` only, and only if the node's `AMP_ARCHIVE` is set to `ON` or
 `OFF` (otherwise they do nothing).

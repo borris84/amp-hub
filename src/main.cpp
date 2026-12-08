@@ -251,6 +251,12 @@ int main(int argc, const char** argv) {
         ServiceNode s;
         s.number = n->number;
         s.password = n->env.str("PASSWORD", "", false);
+        // AMP_NODE<n>_ASL_STAT_URL (OFF: this node isn't reported), or AMP_ASL_STAT_URL
+        s.statUrl = n->env.str("ASL_STAT_URL", "");
+        if (s.statUrl == "OFF" || s.statUrl == "off") {
+            s.statUrl.clear();
+            log.info("Node %s: not reported to the stats server (ASL_STAT_URL=OFF)", n->number.c_str());
+        }
         s.lineId = n->lineId;
         s.counters = &n->stats;
         serviceNodes.push_back(s);

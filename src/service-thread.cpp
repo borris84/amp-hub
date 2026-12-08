@@ -80,8 +80,8 @@ void service_thread(Log* l, const char* version, const std::vector<ServiceNode>*
                 atoi(getenv("AMP_IAX_PORT")));
         registerTasks.push_back(std::move(reg));
         auto stats = std::make_unique<StatsTask>(log, clock, version);
-        if (getenv("AMP_ASL_STAT_URL") != 0)
-            stats->configure(getenv("AMP_ASL_STAT_URL"), n.number.c_str());
+        if (!n.statUrl.empty())
+            stats->configure(n.statUrl.c_str(), n.number.c_str());
         stats->setCounters(n.counters);
         // How often the full report goes out (ASL: 60 by default, 30 at the least)
         if (getenv("AMP_ASL_STAT_INTERVAL_SEC") != 0 && atoi(getenv("AMP_ASL_STAT_INTERVAL_SEC")) >= 5)

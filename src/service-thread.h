@@ -30,6 +30,8 @@
 struct ServiceNode {
     std::string number;
     std::string password;
+    // Where its stats are posted (empty: they aren't)
+    std::string statUrl;
     // The line (Bridge) of the node: link reports from it are this node's
     unsigned lineId = 0;
     kc1fsz::amp::StatsCounters* counters = nullptr;

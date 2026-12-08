@@ -230,8 +230,13 @@ the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
 `PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`,
 `TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_TEXT_ALONE`,
-`APP_GREETING_DELAY_MS` and the
-`PARROT_...` settings. Some are never shared (`AMP_NODE<n>_GREETING` is each node's own too):
+`APP_GREETING_DELAY_MS`, `ASL_STAT_URL` and the
+`PARROT_...` settings. `AMP_NODE<n>_ASL_STAT_URL=OFF` keeps a node out of the
+AllStarLink stats (it is still registered), for example:
+
+    AMP_ASL_STAT_URL=http://stats.allstarlink.org/uhandler.php
+    AMP_NODE2_ASL_STAT_URL=OFF     # 506319 isn't reported, 506317 and 506318 are
+ Some are never shared (`AMP_NODE<n>_GREETING` is each node's own too):
 
 | Setting | Node 0 | Other nodes |
 |---|---|---|
