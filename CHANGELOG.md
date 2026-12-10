@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- The AllStarLink stats count a node's key-up as ending when it unkeys (they
+were counting 300 ms past its last audio: the unkey time was read wrongly).
+
 - `AMP_NODE<n>_ASL_STAT_URL`: a node's own stats server, or `OFF` for a node that
 isn't reported to the stats server (it is still registered).
 
