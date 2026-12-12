@@ -827,19 +827,35 @@ int main(int argc, const char** argv) {
             log.error("Unrecognized AMP_IAX_AUTHMODE %s", mode);
     }
 
-    // Optional CODECs. The order of preference is SLIN48 (Ampersand peers 
-    // only), Opus, SLIN16, G.722, SLIN8, ULAW, G.726.
-    if (getenv("AMP_CODEC_G722") != 0 && strcmp(getenv("AMP_CODEC_G722"), "ON") == 0) {
-        log.info("G.722 CODEC enabled");
-        setCodecEnabled(CODECType::IAX2_CODEC_G722, true);
-    }
-    if (getenv("AMP_CODEC_SLIN48") != 0 && strcmp(getenv("AMP_CODEC_SLIN48"), "ON") == 0) {
-        log.info("SLIN48 CODEC enabled");
-        setCodecEnabled(CODECType::IAX2_CODEC_SLIN_48K, true);
-    }
-    if (getenv("AMP_CODEC_OPUS") != 0 && strcmp(getenv("AMP_CODEC_OPUS"), "ON") == 0) {
-        log.info("Opus CODEC enabled");
-        setCodecEnabled(CODECType::IAX2_CODEC_OPUS, true);
+    // The CODECs offered, in order (AMP_CODEC_PRIORITY, ex: "slin48,opus,slin16"; see
+    // setCodecPriority()). Without it: 48K linear first, so that hubs link to each 
+    // other with it (AMP_CODEC_SLIN48=OFF leaves it out), then Opus and G.722 if 
+    // AMP_CODEC_OPUS / AMP_CODEC_G722 are ON, then 16K linear, 8K linear, mu-law and
+    // G.726. A node without 48K linear (ASL3, an Ampersand server) gets the next one
+    // that both sides have.
+    {
+        auto envIs = [](const char* name, const char* value) {
+            return getenv(name) != 0 && strcmp(getenv(name), value) == 0;
+        };
+        std::string priority = getenv("AMP_CODEC_PRIORITY") ? getenv("AMP_CODEC_PRIORITY") : "";
+        if (priority.empty()) {
+            if (!envIs("AMP_CODEC_SLIN48", "OFF"))
+                priority += "slin48,";
+            if (envIs("AMP_CODEC_OPUS", "ON"))
+                priority += "opus,";
+            priority += "slin16,";
+            if (envIs("AMP_CODEC_G722", "ON"))
+                priority += "g722,";
+            priority += "slin8,ulaw,g726";
+        }
+        std::vector<uint64_t> codecs;
+        std::string err;
+        if (!parseCodecPriority(priority, codecs, err)) {
+            log.error("AMP_CODEC_PRIORITY: %s; using slin48,slin16,slin8,ulaw,g726", err.c_str());
+            parseCodecPriority("slin48,slin16,slin8,ulaw,g726", codecs, err);
+        }
+        setCodecPriority(codecs);
+        log.info("CODECs offered, in order: %s", codecPriorityString().c_str());
     }
 
     // AllStarLink App Authentication (ASL002) so that apps (RepeaterPhone, 

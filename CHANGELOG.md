@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- Hubs link to each other with 48K linear: it is now on, and first, by default (a
+link to a node without it, ASL3 or an Ampersand server, uses the next CODEC both 
+have). Before, a link always asked for 16K linear, even with 48K linear on at both 
+ends. `AMP_CODEC_PRIORITY` (ex: `slin48,opus,slin16,g722,slin8,ulaw,g726`) sets which 
+CODECs are offered and their order; `AMP_CODEC_SLIN48=OFF` leaves 48K linear out.
+
 - The AllStarLink stats count a node's key-up as ending when it unkeys (they
 were counting 300 ms past its last audio: the unkey time was read wrongly).
 
