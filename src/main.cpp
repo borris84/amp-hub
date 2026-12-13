@@ -940,6 +940,11 @@ int main(int argc, const char** argv) {
         tasks2.push_back(n->bridge.get());
     tasks2.push_back(&router);
     tasks2.push_back(&timer1);
+    // How busy the main loop (all of the calls' audio) is, every 10 s: for load tests
+    if (getenv("AMP_LOOP_STATS") && string(getenv("AMP_LOOP_STATS")) == "ON") {
+        EventLoop::setStatsLog(true);
+        log.info("The main loop's timing is logged every 10 s (AMP_LOOP_STATS)");
+    }
     EventLoop::run(log, clock, 0, 0, tasks2.data(), tasks2.size(), nullptr, true);
 
     return 0;

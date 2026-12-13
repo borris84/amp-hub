@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- Load testing: `tools/load-test` (amp-load, and load-test.sh to run it in steps, with
+  a CSV of the results), and `AMP_LOOP_STATS=ON` to log how busy the hub's main loop is.
+
 - ElevenLabs speech is kept on disk (`/var/cache/amp-hub`, up to 1 GB) and asked for a
   sentence or clause at a time, so each piece is paid for only once, also after a
   restart (`AMP_TTS_CACHE_DIR`, `AMP_TTS_CACHE_MB`, `AMP_TTS_PIECES`).
