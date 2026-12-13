@@ -118,7 +118,8 @@ These lines will probably need to change:
     AMP_NODE0_NUMBER=999999
     AMP_NODE0_PASSWORD=xxx
     # NOTE: Spaces are needed to get the numeric read-back to sound right.
-    AMP_NODE0_GREETING="Welcome to node 9 9 9 9 9 9."
+    AMP_APP_GREETING_TEXT="Welcome to node 9 9 9 9 9 9. There are $links stations connected."
+    AMP_APP_GREETING_TEXT_ALONE="Welcome to node 9 9 9 9 9 9. You are the only one connected."
     AMP_IAX_PORT=4569
     # A comma-separated list of nodes that are allowed to connect, if 
     # restrictions are desired, otherwise commend out this line.
@@ -459,6 +460,14 @@ text for when there are others and one for when the caller is alone:
 it would be 1); a link to another node of this hub, such as EchoLink's node, counts as
 the stations on that node. `$node` is the node's number and `$callsign` the caller's
 call sign. Without the alone text, the first is said then too.
+
+The installer sets both to "Welcome to node" and the node's number. 
+
+`AMP_NODE0_GREETING` (`AMP_NODE<n>_GREETING` for the other nodes) is something else:
+words said to **every** caller as it connects, nodes that link in included, so the
+linking node's radio transmits it. It is off unless set. (Hubs installed before
+2026-12-13 have it set to "Welcome to node ..."; comment it out to greet only app
+callers.)
 
 # Nodes That Bridge Others To Us
 

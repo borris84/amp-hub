@@ -2,6 +2,11 @@
 
 ## Unreleased (borris84 fork)
 
+- New hubs greet only app callers ("Welcome to node ... There are $links stations
+  connected.", `AMP_APP_GREETING_TEXT` and `_ALONE`). `AMP_NODE0_GREETING`, said to
+  every caller including nodes that link in (on their radios), is no longer set by
+  the env template or the installer. Existing settings files are not changed.
+
 - Hubs link to each other with 48K linear: it is now on, and first, by default (a
 link to a node without it, ASL3 or an Ampersand server, uses the next CODEC both 
 have). Before, a link always asked for 16K linear, even with 48K linear on at both 
