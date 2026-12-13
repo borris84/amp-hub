@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- `AMP_MAX_CALLS`: how many calls the hub takes (default 128, up to 1000). Above 128 it
+  asks for socket buffers big enough for the traffic and logs it if the system caps
+  them (net.core.rmem_max / wmem_max). The stats report is no longer cut off with
+  many nodes connected, and a list of more than about 240 nodes no longer trips the
+  queue to the stats thread.
+
 - Load testing: `tools/load-test` (amp-load, and load-test.sh to run it in steps, with
   a CSV of the results), and `AMP_LOOP_STATS=ON` to log how busy the hub's main loop is.
 

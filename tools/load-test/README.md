@@ -8,8 +8,8 @@ the hub's own timing if the script can read the hub's log.
 
 ## What limits a hub
 
-- **128 calls per hub,** fixed at build time (`MAX_CALLS` in `src/main.cpp`). More
-  than that are refused.
+- **128 calls per hub** by default (`AMP_MAX_CALLS`, up to 1000). More than that are
+  refused, so to test past 128, raise it first (and the socket buffer limits, below).
 - **One thread does all of the audio.** Every 20 ms the hub's main loop receives each
   caller's audio, mixes it, encodes a mix for every caller and sends it. The other
   cores only run side jobs (speech, stats, streams), so the speed of one core is what
@@ -49,6 +49,16 @@ a password, as a user who can read the hub's journal:
 
     sudo usermod -aG systemd-journal <user>      # on the hub
 
+For more than 128 calls, on the hub: `AMP_MAX_CALLS=384` in `/etc/amp-hub.env`, and
+room for the bigger socket buffers the hub then asks for (it logs "The IAX socket's
+receive buffer is ... KB of the ... KB asked for" when the system caps them):
+
+    echo -e "net.core.rmem_max=8388608\nnet.core.wmem_max=4194304" | sudo tee /etc/sysctl.d/90-amp-hub.conf
+    sudo sysctl --system && sudo systemctl restart amp-hub
+
+The target is an IP address, not a name (`hub.example:4569` doesn't work):
+`$(getent hosts hub.example | awk '{print $1; exit}'):4569/506314` looks it up.
+
 ## Running it
 
     amp-hub/tools/load-test/load-test.sh 192.168.1.50:4569/506314 --hub-ssh me@192.168.1.50
@@ -58,10 +68,16 @@ of them talking, it runs 16, 32, 64, 96 and 128 calls, 120 s each. A step that f
 skips the bigger ones for that CODEC and number of talkers. Some options:
 
     --steps "16 32 48 64 80 96 112 128"   finer steps
+    --steps "128 256 384"                 past 128 (with AMP_MAX_CALLS=384 on the hub)
     --codecs "ulaw slin16 opus"           ulaw slin8 slin16 g722 slin48 opus
     --talkers "1 4 all"                   calls talking at the same time
     --seconds 300                         a longer hold for each step
     --keep-going                          run every step, even after one that failed
+
+amp-load runs one process for each 32 calls, as many as the machine has cores: a
+client with one core is itself busy past about 100 calls (its `client_busy` column),
+and its results there say more about it than about the hub. Use one with 4 cores or
+more for 256 calls and up.
 
 The run takes a while: with the defaults, 20 steps of about 2.5 minutes each.
 

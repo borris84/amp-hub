@@ -84,7 +84,9 @@
 #include "service-thread.h"
 #include "NumberAuthorizerStd.h"
 
-#define MAX_CALLS (128)
+// How many calls the hub takes (AMP_MAX_CALLS): all of the nodes share them
+static const unsigned DEFAULT_MAX_CALLS = 128;
+static const unsigned MAX_CALLS_LIMIT = 1000;
 #define LINE_ID_IAX (1)
 #define LINE_ID_TTS (7)
 #define LINE_ID_BRIDGE (10)
@@ -108,8 +110,6 @@ static const unsigned MAX_NODES = 8;
 static const unsigned LINE_ID_BRIDGE_N = 40;
 
 static void sigHandler(int sig);
-
-static LineIAX2::Call iax2CallSpace[MAX_CALLS];
 
 /**
  * A node's settings: AMP_NODE<n>_<name>, or AMP_<name> (for node 0 always, and
@@ -188,7 +188,27 @@ int main(int argc, const char** argv) {
     log.info("KC1FSZ ASL Hub");
     log.info("Powered by the Ampersand ASL Project https://github.com/Ampersand-ASL");
     log.info("Version %s", VERSION);
+    unsigned MAX_CALLS = DEFAULT_MAX_CALLS;
+    if (const char* v = getenv("AMP_MAX_CALLS"); v && *v) {
+        const long n = atol(v);
+        if (n < 2 || n > (long)MAX_CALLS_LIMIT)
+            log.error("AMP_MAX_CALLS=%s isn't 2 to %u: %u it is", v, MAX_CALLS_LIMIT, DEFAULT_MAX_CALLS);
+        else
+            MAX_CALLS = (unsigned)n;
+    }
     log.info("Call capacity: %u", MAX_CALLS);
+    // The calls start zeroed, the way static storage is (they used to be static)
+    LineIAX2::Call* iax2CallSpace = nullptr;
+    {
+        void* mem = calloc(MAX_CALLS, sizeof(LineIAX2::Call));
+        if (!mem) {
+            log.error("Out of memory");
+            return -1;
+        }
+        iax2CallSpace = static_cast<LineIAX2::Call*>(mem);
+        for (unsigned c = 0; c < MAX_CALLS; c++)
+            new (&iax2CallSpace[c]) LineIAX2::Call();
+    }
 
     StdClock clock;
     NullLog traceLog;
@@ -876,6 +896,11 @@ int main(int argc, const char** argv) {
     short iaxAddrFamily = getenv("AMP_IAX_PROTO") != 0 && 
         strcmp(getenv("AMP_IAX_PROTO"), "IPV6") == 0 ? AF_INET6 : AF_INET;
     // Open up the IAX2 network connection
+    // More calls than the default: room in the socket for a hiccup of about
+    // 200 ms of everyone's audio (the kernel doubles these, for its bookkeeping)
+    if (MAX_CALLS > DEFAULT_MAX_CALLS)
+        iax2Channel1.setSocketBuffers(std::max(1024u * 1024u, MAX_CALLS * 8192u),
+            std::max(512u * 1024u, MAX_CALLS * 4096u));
     iax2Channel1.open(iaxAddrFamily, atoi(getenv("AMP_IAX_PORT")));
     iax2Channel1.setPokeEnabled(true);
     iax2Channel1.setDirectedPokeEnabled(true);
