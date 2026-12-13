@@ -2,6 +2,14 @@
 
 ## Unreleased (borris84 fork)
 
+- ElevenLabs speech is kept on disk (`/var/cache/amp-hub`, up to 1 GB) and asked for a
+  sentence or clause at a time, so each piece is paid for only once, also after a
+  restart (`AMP_TTS_CACHE_DIR`, `AMP_TTS_CACHE_MB`, `AMP_TTS_PIECES`).
+- Long speech is cut only between characters (it could stop the program with text in
+  Thai, for example), and one speech request that fails no longer stops the others.
+- App callers: one CODEC when several are asked for, and a call without a CAPABILITY
+  is taken on its FORMAT, as ASL3 does.
+
 - New hubs greet only app callers ("Welcome to node ... There are $links stations
   connected.", `AMP_APP_GREETING_TEXT` and `_ALONE`). `AMP_NODE0_GREETING`, said to
   every caller including nodes that link in (on their radios), is no longer set by

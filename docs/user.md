@@ -429,8 +429,18 @@ itself, or from ElevenLabs:
     AMP_ELEVENLABS_MODEL=eleven_v4_turbo     # the default
 
 - The hub asks for 48 kHz PCM, so nothing is lost on the way.
-- What was said before (the last 64 phrases) is kept, so a greeting isn't paid for
-  every time.
+- What was said before is kept on disk, in the service's cache folder
+  (`/var/cache/amp-hub`), so each piece of speech is paid for only once, also after a
+  restart. `AMP_TTS_CACHE_DIR` puts it elsewhere (`OFF`: only the last 64, in memory),
+  and `AMP_TTS_CACHE_MB` (1024) is the most it may take: what was used longest ago
+  goes first. A piece is kept with its voice, model, speed and language, so changing
+  any of them never plays the old speech.
+- Speech is asked for a sentence or a clause (up to a comma) at a time, and the pieces
+  are joined with a short pause (300 ms after a sentence, 150 ms after a comma). What
+  repeats ("Parrot connected.", "CODEC is Opus.", "Peak is minus 8db,") is then paid
+  for once, whatever it is said with. `AMP_TTS_PIECES=SENTENCES` cuts only at the end
+  of sentences; `OFF` asks for the whole text at once: the voice flows best across it,
+  but every new combination is paid for.
 - If ElevenLabs can't be reached or says no (a wrong key, no credits, a model the
   account can't use), the hub logs why and Piper says it instead.
 - The text that is spoken goes to ElevenLabs (node numbers, call signs), and the key is

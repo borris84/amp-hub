@@ -104,6 +104,8 @@ add_executable(amp-hub
   amp-core/src/TTSService.cpp
   amp-core/src/Loudness.cpp
   amp-core/src/ElevenLabsTTS.cpp
+  amp-core/src/SpeechCache.cpp
+  amp-core/src/SpeechPieces.cpp
   amp-core/src/ProgramUtils.cpp
   amp-core/src/LineParrot.cpp
   amp-core/src/SubAudibleDetector.cpp

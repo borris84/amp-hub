@@ -13,6 +13,8 @@ User=amp-hub
 RuntimeDirectory=amp-hub
 # /var/lib/amp-hub, where the archive of caller audio goes if it is turned on
 StateDirectory=amp-hub
+# /var/cache/amp-hub, where ElevenLabs' speech is kept so it is paid for only once
+CacheDirectory=amp-hub
 EnvironmentFile=/etc/amp-hub.env
 ExecStart=/usr/bin/amp-hub
 WorkingDirectory=/usr/bin
