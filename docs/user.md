@@ -479,6 +479,54 @@ linking node's radio transmits it. It is off unless set. (Hubs installed before
 2026-12-13 have it set to "Welcome to node ..."; comment it out to greet only app
 callers.)
 
+# IAX Users (Clients Without App Authentication)
+
+An IAX client (iaxRpt, DVSwitch Mobile in IAX mode, a softphone) can log in with a name
+and secret of its own, like a `[user]` with `auth=md5` in Asterisk's `iax.conf` and
+the `[iaxclient]` example of ASL3, instead of App Authentication. The users are in
+`/etc/amp-hub-users.conf` (`AMP_IAX_USERS` for another place), not in the env file:
+
+    [n2dyi]
+    secret = a-long-random-secret
+    callsign = N2DYI
+
+    ; one login that a few people share: the callsign comes from the caller ID
+    [iaxuser]
+    secret = another-long-random-secret
+    callsigns = N2DYI, K6DLK
+
+    [kd2abc]
+    secret = a-third-long-random-secret
+    callsign = KD2ABC
+    nodes = 506314        ; only this node of the hub (default: all of them)
+    calltoken = no        ; an older client that can't do call tokens
+
+    sudo chown root:amp-hub /etc/amp-hub-users.conf
+    sudo chmod 640 /etc/amp-hub-users.conf
+
+The hub reads the file again when it changes (no restart) and logs "Local IAX users: 3
+from /etc/amp-hub-users.conf: iaxuser, kd2abc, n2dyi", with any line it didn't
+understand. `etc/amp-hub-users.conf` has the template.
+
+In the client the server is the hub's address and IAX port, the user name and secret as
+in the file, and the number to dial is the node's number.
+
+- **Always the secret.** A user gives its secret on every call, whatever
+  `AMP_IAX_AUTHMODE` is, and a wrong one is refused. The secret has to be kept as it is
+  (IAX's MD5 login needs it), so the file is readable by the hub only. Make them long
+  and random: the hub logs a warning for one under 12 characters.
+- **Who it is.** With `callsign`, that is who the user is on the node: the app greeting
+  (`AMP_APP_GREETING_TEXT`), "User N 2 D Y I connected", the link list, the allow and
+  deny lists (as an app caller's callsign is) and the logs. Without it, the callsign
+  is taken from the caller ID: the first word of the caller name ("N2DYI Dustin"), or
+  else the calling number. With `callsigns`, only those are let in. Anyone who has a
+  shared login's secret can give any of its callsigns: a login of one's own is better.
+- **Again.** A user that calls in again with the same callsign (its network changed,
+  say) replaces its call that is still up.
+- **Registration.** A client that registers (`REGREQ`) is answered after the same
+  secret, every 60 s to 3600 s as it asks. Registering isn't needed to call in; it's
+  answered so that a client that wants to register doesn't report an error.
+
 # Nodes That Bridge Others To Us
 
 ASL nodes regularly say what they are linked to. A connected node whose list has nodes

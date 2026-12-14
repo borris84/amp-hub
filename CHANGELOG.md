@@ -2,6 +2,14 @@
 
 ## Unreleased (borris84 fork)
 
+- IAX users: IAX clients (iaxRpt, DVSwitch Mobile in IAX mode, softphones) can log in
+  with a name and secret of their own instead of App Authentication, like a [user] in
+  Asterisk's iax.conf, and dial a node's number. The users are in
+  `/etc/amp-hub-users.conf` (`AMP_IAX_USERS`), read again when it changes: each with
+  its callsign, or for a shared login the callsign from the caller ID (`callsigns` to
+  limit it), the nodes it may call, and `calltoken = no` for older clients. Clients
+  that register are answered. A refused call now says why in the standard CAUSE.
+
 - `AMP_MAX_CALLS`: how many calls the hub takes (default 128, up to 1000). Above 128 it
   asks for socket buffers big enough for the traffic and logs it if the system caps
   them (net.core.rmem_max / wmem_max). The stats report is no longer cut off with

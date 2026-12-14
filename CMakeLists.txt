@@ -59,6 +59,7 @@ add_executable(amp-hub
   amp-core/src/Line.cpp
   amp-core/src/LineIAX2.cpp
   amp-core/src/PrivateNodes.cpp
+  amp-core/src/LocalUsersFile.cpp
   amp-core/src/LineIAX2_base.cpp
   amp-core/src/IAX2FrameFull.cpp
   amp-core/src/IAX2Util.cpp

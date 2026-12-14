@@ -83,6 +83,7 @@
 // asl-hub
 #include "service-thread.h"
 #include "NumberAuthorizerStd.h"
+#include "LocalUsersFile.h"
 
 // How many calls the hub takes (AMP_MAX_CALLS): all of the nodes share them
 static const unsigned DEFAULT_MAX_CALLS = 128;
@@ -783,6 +784,16 @@ int main(int argc, const char** argv) {
             log.error("Node %s: AUTHMODE is OPEN or REQUIRED", n->number.c_str());
     }
     iax2Channel1.setPrivateNodes(&privateNodes);
+    // Local IAX users: clients that log in with their own name and secret, from
+    // a file of their own (AMP_IAX_USERS, OFF for none), read again when it changes
+    const char* usersEnv = getenv("AMP_IAX_USERS");
+    const string usersPath = (usersEnv && *usersEnv) ? usersEnv : "/etc/amp-hub-users.conf";
+    amp::LocalUsersFile localUsers(log, usersPath, { "radio", "allstar-public", 
+        (getenv("AMP_TRUNK_USER") && *getenv("AMP_TRUNK_USER")) ? getenv("AMP_TRUNK_USER") : "amptrunk" });
+    if (usersPath != "OFF") {
+        localUsers.check();
+        iax2Channel1.setLocalUsers(&localUsers);
+    }
     // Each node's allow/deny lists decide who may connect to it
     iax2Channel1.setAdmission([&nodes, &backdoors](const string& calledNode, bool app, const string& who, string& why) {
         // (a back door number is its node's)
