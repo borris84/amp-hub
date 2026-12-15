@@ -344,6 +344,15 @@ int main(int argc, const char** argv) {
             bridge.setParrotSpeakDelayMs(ms < 0 ? 0 : (unsigned)ms);
         }
         bridge.setParrotSummaryFile(env.get("PARROT_SUMMARY_FILE"));
+        // The parrot's real time echo (DTMF 6): on unless OFF, and its jitter buffer
+        {
+            int ms = env.getInt("PARROT_ECHO_JITTER_MS", 60);
+            if (ms < 20 || ms > 1000) {
+                log.error("Node %s: AMP_PARROT_ECHO_JITTER_MS isn't from 20 to 1000: 60 is used", num);
+                ms = 60;
+            }
+            bridge.setParrotEcho(env.str("PARROT_ECHO", "ON") != "OFF", (unsigned)ms);
+        }
         // Archive of the audio that callers send to the parrot (off unless this is on)
         if (env.str("PARROT_ARCHIVE", "") == "ON")
             bridge.setParrotArchive(env.str("PARROT_ARCHIVE_DIR", "/var/lib/amp-hub/archive").c_str());

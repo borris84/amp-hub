@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- The parrot's real time echo (DTMF 6 in the parrot, 6 again to go back): what the
+  caller sends comes straight back, about 80 ms later, after "Real time echo mode."
+  (the `echo` block of the summary file; "Back to the parrot." is the `parrot.back`
+  block). `AMP_PARROT_ECHO=OFF` turns it off; `AMP_PARROT_ECHO_JITTER_MS` (default 60)
+  is its jitter buffer.
+
 - IAX users: IAX clients (iaxRpt, DVSwitch Mobile in IAX mode, softphones) can log in
   with a name and secret of their own instead of App Authentication, like a [user] in
   Asterisk's iax.conf, and dial a node's number. The users are in

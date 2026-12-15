@@ -145,7 +145,7 @@ There are a limited number of DTMF commands supported at the moment:
 | *3nnnnn  | Connects to a node (transceive) |
 | *71      | Disconnects everything except the permanent links |
 | *70      | Reports all active calls        |
-| *76      | Enter parrot mode (your connection only) |
+| *76      | Enter parrot mode (your connection only). In it, 6 is a real time echo and 6 again goes back to the parrot |
 | *0N      | Move your connection to channel N (1 to 9) |
 | *77      | Turn the node's archive on (see below; only the nodes in `AMP_DTMF_LINK_NODES`) |
 | *78      | Turn the node's archive off |
@@ -905,3 +905,11 @@ again whenever it is saved. The format is described in the asl-parrot project's
 (with an example in `etc/parrot-summary.example.json`). `AMP_PARROT_SPEAK_DELAY_MS` 
 (default 500) is how long the parrot waits after it starts transmitting before it
 speaks, for radios that need a moment to key up.
+
+DTMF 6 in the parrot is a real time echo: it says "Real time echo mode." (the `echo`
+block) and then sends back whatever the caller sends, about 80 ms later, with no
+recording and nothing said about it. DTMF 6 again says "Back to the parrot." (the
+`parrot.back` block) and the parrot records and plays back again. 
+`AMP_PARROT_ECHO=OFF` turns it off, and `AMP_PARROT_ECHO_JITTER_MS` (default 60) is 
+its jitter buffer: less comes back sooner, but has gaps on a network with more 
+jitter than that.
