@@ -51,11 +51,7 @@
 using namespace std;
 using namespace kc1fsz;
 
-static const char* POKE_HOST_NAME = "61057.nodes.allstarlink.org";
-static int POKE_PORT = 4570;
-
 void service_thread(Log* l, const char* version, const std::vector<ServiceNode>* nodes,
-    copyableatomic<std::string>* pokeAddr,
     threadsafequeue2<MessageCarrier>* reqQueue) {
 
     amp::setThreadName("SVC");
@@ -105,35 +101,8 @@ void service_thread(Log* l, const char* version, const std::vector<ServiceNode>*
         }
     );
 
-    // This is a timer that does a DNS resolution on the "poke node"
-    // periodically and puts the result into the pokeAddr that is 
-    // shared with the main thread.
-    TimerTask timer1(log, clock, 120, 
-        [&log, pokeAddr]() {
-            // DNS lookup
-            unsigned char answer[128];
-            int answerLen;
-            answerLen = res_query(POKE_HOST_NAME, 1, 1, answer, sizeof(answer));
-            if (answerLen < 0) {
-                log.error("Unable to resolve address for %s", POKE_HOST_NAME);
-                return;
-            }
-            uint32_t addr;
-            int rc2 = microdns::parseDNSAnswer_A(answer, answerLen, &addr);
-            if (rc2 < 0) {
-                log.error("Unable to resolve address for %s (2)", POKE_HOST_NAME);
-                return;
-            }
-            char dottedAddr[32];
-            formatIP4Address(addr, dottedAddr, sizeof(dottedAddr));
-            char addrAndPort[64];
-            snprintf(addrAndPort, 64, "%s:%d", dottedAddr, POKE_PORT);
-            pokeAddr->set(string(addrAndPort));
-        }
-    );
-
     // Main loop        
-    std::vector<Runnable2*> tasks2 = { &timer1, &timer2 };
+    std::vector<Runnable2*> tasks2 = { &timer2 };
     for (auto& t : registerTasks)
         tasks2.push_back(t.get());
     for (auto& t : statsTasks)

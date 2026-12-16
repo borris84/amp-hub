@@ -251,10 +251,6 @@ int main(int argc, const char** argv) {
         log.info("%u nodes on one port: %s", (unsigned)nodes.size(), list.c_str());
     }
 
-    // This is a shared string that is used to pass the poke address from
-    // the service thread to the main thread.
-    copyableatomic<std::string> pokeAddr;
-
     // Setup the message router for this thread
     threadsafequeue2<MessageCarrier> respQueue;
     MultiRouter router(respQueue);
@@ -282,7 +278,7 @@ int main(int argc, const char** argv) {
         s.counters = &n->stats;
         serviceNodes.push_back(s);
     }
-    std::thread serviceThread(service_thread, &log, VERSION, &serviceNodes, &pokeAddr, 
+    std::thread serviceThread(service_thread, &log, VERSION, &serviceNodes, 
         &serviceThreadReqQueue);
 
     // Setup a background thread to do TTS. 
@@ -933,7 +929,8 @@ int main(int argc, const char** argv) {
         iax2Channel1.setSocketBuffers(std::max(1024u * 1024u, MAX_CALLS * 8192u),
             std::max(512u * 1024u, MAX_CALLS * 4096u));
     iax2Channel1.open(iaxAddrFamily, atoi(getenv("AMP_IAX_PORT")));
-    iax2Channel1.setPokeEnabled(true);
+    // (No pokes out to keep a firewall hole open: a hub is reachable. Pokes from
+    // others are still answered.)
     iax2Channel1.setDirectedPokeEnabled(true);
     iax2Channel1.setPokeNodeNumber(nodes[0]->number.c_str());
     
@@ -952,16 +949,6 @@ int main(int argc, const char** argv) {
         voter19.open(voterAddrFamily, atoi(getenv("AMP_VOTER_PORT")));
     }
 
-    // Setup a timer that takes the poke address generated from the service
-    // thread and puts it into the IAX line.
-    TimerTask timer1(log, clock, 10, 
-        [&log, &pokeAddr, &iax2Channel1]() {
-            // Poke address
-            std::string addr = pokeAddr.getCopy();
-            if (!addr.empty())
-                iax2Channel1.setPokeAddr(addr.c_str());
-        }
-    );
 
 #ifdef AMP_ICECAST
     // A stereo positions file changed by hand is read again
@@ -995,7 +982,6 @@ int main(int argc, const char** argv) {
     for (auto& n : nodes)
         tasks2.push_back(n->bridge.get());
     tasks2.push_back(&router);
-    tasks2.push_back(&timer1);
     // How busy the main loop (all of the calls' audio) is, every 10 s: for load tests
     if (getenv("AMP_LOOP_STATS") && string(getenv("AMP_LOOP_STATS")) == "ON") {
         EventLoop::setStatsLog(true);

@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- No more pokes to 61057.nodes.allstarlink.org: the hub looked it up every 2 minutes
+  (and logged an error whenever it couldn't) to keep a firewall hole open, which a hub
+  doesn't need. Pokes from other nodes are still answered.
+
 - App greeting: `$alinks`, every node that is connected, the ones behind the links too
   (from their link lists, each node once), next to `$links` (only the direct ones).
 

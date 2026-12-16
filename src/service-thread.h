@@ -43,5 +43,4 @@ struct ServiceNode {
  * into the service thread.
  */
 void service_thread(kc1fsz::Log* l, const char* version, const std::vector<ServiceNode>* nodes,
-    copyableatomic<std::string>* pokeAddr,
     kc1fsz::threadsafequeue2<kc1fsz::MessageCarrier>* reqQueue);
