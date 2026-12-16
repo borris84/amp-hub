@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- App greeting: `$alinks`, every node that is connected, the ones behind the links too
+  (from their link lists, each node once), next to `$links` (only the direct ones).
+
 - EchoLink: `AMP_ECHOLINK_LIMITER=ON`, a brick wall limiter on the audio to and from the
   stations (`AMP_ECHOLINK_LIMITER_DBFS`, default -5 dBFS peak, 2 ms look-ahead). Tests
   that levels are within 1 dB both ways for every CODEC, and that a permanent link to a

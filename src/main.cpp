@@ -483,7 +483,7 @@ int main(int argc, const char** argv) {
 
         // Optional sound file played to each app caller after a delay (ASL3 
         // waits 3 seconds and then plays "connected to node ..."), or words when
-        // there is no sound file ($links, $node, $callsign are filled in)
+        // there is no sound file ($links, $alinks, $node, $callsign are filled in)
         {
             const unsigned delayMs = (unsigned)env.getInt("APP_GREETING_DELAY_MS", 3000);
             bool haveFile = false;

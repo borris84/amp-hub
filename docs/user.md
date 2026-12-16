@@ -468,7 +468,10 @@ text for when there are others and one for when the caller is alone:
 
 `$links` is how many are connected, the caller included (so the alone text is used when
 it would be 1); a link to another node of this hub, such as EchoLink's node, counts as
-the stations on that node. `$node` is the node's number and `$callsign` the caller's
+the stations on that node. `$alinks` is that and every node behind the links as well
+(the nodes that each linked node says it is linked to, each one once): the whole
+network the caller will hear. It can be a few seconds behind a node that has just
+linked, until that node has sent its link list. `$node` is the node's number and `$callsign` the caller's
 call sign. Without the alone text, the first is said then too.
 
 The installer sets both to "Welcome to node" and the node's number. 
