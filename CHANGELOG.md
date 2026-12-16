@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- Audio at full scale from 8K and 16K CODECs (ulaw, 8K linear, GSM, G.722, 16K linear):
+  the filters that take it to and from 48K go over full scale on it (up to about +2 dBFS,
+  ex: a sound at 0 dBFS), and that came out as cracks (the sample wrapped around to
+  the other sign). It now goes through a look-ahead limiter at -0.1 dBFS instead;
+  anything under full scale is unchanged (2 ms later).
+
 - No more pokes to 61057.nodes.allstarlink.org: the hub looked it up every 2 minutes
   (and logged an error whenever it couldn't) to keep a firewall hole open, which a hub
   doesn't need. Pokes from other nodes are still answered.
