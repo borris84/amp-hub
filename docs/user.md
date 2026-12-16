@@ -593,6 +593,18 @@ The settings (the call sign and password are the ones EchoLink validated for you
   number in 6 digits, as on ASL: EchoLink 12345 is 3012345 (in `calls`, allmon3 and
   amp-central). `ilink 3 3012345` (or DTMF `*33012345`) on the private node connects to a
   station.
+- **Staying connected to a station:** `ilink 13 3012345` on the private node makes it
+  a permanent link, kept in the private node's links file (`links-<node>.json`). The
+  hub connects to it when it starts, and again whenever it isn't connected: right
+  away after the station says goodbye, and after a station that just goes quiet is
+  dropped (60 s without hearing from it). It tries every 5 s at first, then less
+  often, up to once a minute. `ilink 11 3012345` takes the link away.
+- **Levels:** a tone goes through to and from the stations within 1 dB of its level,
+  for every CODEC (checked with 1 kHz at -16 dBFS).
+- **Limiter:** `AMP_ECHOLINK_LIMITER=ON` puts a brick wall limiter on the audio from
+  the stations and on what goes to them: no peak goes over `AMP_ECHOLINK_LIMITER_DBFS`
+  (default -5). It looks ahead 2 ms, so it turns the audio down smoothly instead of
+  clipping it, and it comes back up over 100 ms. Audio under the ceiling is left alone.
 - **Chat:** what one station types goes to the others and to the log;
   `echolink chat <text>` sends some. Stations are shown the info text and who is
   connected.

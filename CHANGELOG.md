@@ -2,6 +2,11 @@
 
 ## Unreleased (borris84 fork)
 
+- EchoLink: `AMP_ECHOLINK_LIMITER=ON`, a brick wall limiter on the audio to and from the
+  stations (`AMP_ECHOLINK_LIMITER_DBFS`, default -5 dBFS peak, 2 ms look-ahead). Tests
+  that levels are within 1 dB both ways for every CODEC, and that a permanent link to a
+  station (`ilink 13 3012345` on the EchoLink node) connects again when it drops.
+
 - The parrot's real time echo (DTMF 6 in the parrot, 6 again to go back): what the
   caller sends comes straight back, about 80 ms later, after "Real time echo mode."
   (the `echo` block of the summary file; "Back to the parrot." is the `parrot.back`

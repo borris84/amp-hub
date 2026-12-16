@@ -646,6 +646,17 @@ int main(int argc, const char** argv) {
             } else {
                 router.addRoute(echoLine.get(), LINE_ID_ECHOLINK);
                 home->bridge->setEchoLinkLine(LINE_ID_ECHOLINK);
+                // The limiter on the stations' audio, both ways (off unless ON)
+                if (envStr("AMP_ECHOLINK_LIMITER", "OFF") == "ON") {
+                    const string d = envStr("AMP_ECHOLINK_LIMITER_DBFS", "-5");
+                    float db = (float)atof(d.c_str());
+                    if (d.empty() || db < -30 || db > 0) {
+                        log.error("AMP_ECHOLINK_LIMITER_DBFS=%s isn't from -30 to 0: -5 is used", d.c_str());
+                        db = -5;
+                    }
+                    home->bridge->setEchoLinkLimiter(true, db);
+                    log.info("EchoLink: limiter at %.1f dBFS (peak), to and from the stations", db);
+                }
                 amp::LineEchoLink* el = echoLine.get();
                 // "echolink ..." works from every node's commands
                 for (auto& n : nodes)
