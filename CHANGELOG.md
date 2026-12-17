@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- Opus encoding can be set for every Opus call: `AMP_OPUS_COMPLEXITY` (0 fastest to 10
+  best; the default stays 9, libopus's own) and `AMP_OPUS_BITRATE` (default 64 kbps). A lower
+  complexity saves some CPU with many Opus callers. The log shows both at startup.
+
 - Audio at full scale from 8K and 16K CODECs (ulaw, 8K linear, GSM, G.722, 16K linear):
   the filters that take it to and from 48K go over full scale on it (up to about +2 dBFS,
   ex: a sound at 0 dBFS), and that came out as cracks (the sample wrapped around to
