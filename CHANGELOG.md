@@ -2,6 +2,24 @@
 
 ## Unreleased (borris84 fork)
 
+- Loop check (`AMP_LOOP_CHECK`, on by default, `AMP_LOOP_GRACE_SEC`): of two links that
+  lead to each other the newer one is told and dropped, and a node that is in the network
+  already isn't dialed. The bridgeignore list isn't exempt.
+
+- Link lists are sent to the other nodes within a second or so of a change, not only
+  every 10 s.
+
+- `RPT_LINKS` and `RPT_NUMLINKS` have the whole network, as app_rpt's do (they only had 
+  the nodes linked here directly, like `RPT_ALINKS`).
+
+- A pause of complete silence in a transmission (ex: from a noise gate) no longer unkeys
+  everyone who is listening. It is kept until the station unkeys or stops sending (3 
+  minutes at most), or for 5 s from a station that never unkeys.
+
+- What the hub says to one caller (greetings, the bridging warning, answers to commands)
+  is heard instead of the conference, not over it. A caller with a greeting hears the
+  conference once the greeting is over.
+
 - Opus encoding can be set for every Opus call: `AMP_OPUS_COMPLEXITY` (0 fastest to 10
   best; the default stays 9, libopus's own) and `AMP_OPUS_BITRATE` (default 64 kbps). A lower
   complexity saves some CPU with many Opus callers. The log shows both at startup.

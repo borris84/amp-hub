@@ -474,6 +474,11 @@ network the caller will hear. It can be a few seconds behind a node that has jus
 linked, until that node has sent its link list. `$node` is the node's number and `$callsign` the caller's
 call sign. Without the alone text, the first is said then too.
 
+The caller hears only the greeting: the conference is heard when the greeting is over
+(nothing is heard during the delay before it either). Other messages to one caller, such
+as the bridging warning and the answers to commands, also replace the conference while
+they are said. Everyone else goes on hearing the conference, and the caller is heard.
+
 The installer sets both to "Welcome to node" and the node's number. 
 
 `AMP_NODE0_GREETING` (`AMP_NODE<n>_GREETING` for the other nodes) is something else:
@@ -529,6 +534,25 @@ in the file, and the number to dial is the node's number.
 - **Registration.** A client that registers (`REGREQ`) is answered after the same
   secret, every 60 s to 3600 s as it asks. Registering isn't needed to call in; it's
   answered so that a client that wants to register doesn't report an error.
+
+# Loops
+
+When two nodes that are linked here are also linked to each other, directly or through
+others, what is said goes round and round. The hub finds this in the link lists that the
+nodes send: two links that each lead to the other, or both to the same node. The one that
+connected last is told, and dropped if the loop is still there after
+`AMP_LOOP_GRACE_SEC` (20 by default) and up to 9 s more, which depends on the hub's node
+number so that two hubs don't both break the same loop. It is all in the log ("Loop: ..."). 
+
+- Nobody is exempt, the bridgeignore list included. A permanent link, a trunk or another
+  node of this server is only kept in preference to the other link; if both are, the loop
+  is only logged.
+- A node that is in the network already, behind another link, isn't dialed (`ilink 3`,
+  `*3`). A permanent link waits until it isn't.
+- Private nodes (under 2000), app users and monitor links don't count, nor do links in
+  different channels. A node that doesn't send its link list can't be checked.
+
+It is on by default: `AMP_LOOP_CHECK=OFF` (or `AMP_NODE<n>_LOOP_CHECK=OFF`) turns it off.
 
 # Nodes That Bridge Others To Us
 
@@ -773,8 +797,8 @@ they would use `asterisk -rx` with app_rpt:
 
 `rpt show variables` prints `RPT_RXKEYED` (1 while any connection is
 transmitting to the hub), `RPT_TXKEYED` (1 while the hub is sending audio to any
-connection), `RPT_NUMLINKS`, `RPT_LINKS` (ex: `2,T1234,T5678`), `RPT_NUMALINKS`, 
-`RPT_ALINKS` (ex: `2,1234TK,5678TU`, K = keyed, U = unkeyed), `RPT_ETXKEYED` and 
+connection), `RPT_NUMLINKS`, `RPT_LINKS` (every node in the network, ex: `3,T1234,T5678,T9012`), 
+`RPT_NUMALINKS`, `RPT_ALINKS` (the nodes linked here directly, ex: `2,1234TK,5678TU`, K = keyed, U = unkeyed), `RPT_ETXKEYED` and 
 `RPT_AUTOPATCHUP` (these two are always 0). `rpt stats` prints the key-ups, TX 
 time, kerchunks, time outs, commands run and the connected nodes. An example:
 

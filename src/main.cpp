@@ -454,6 +454,12 @@ int main(int argc, const char** argv) {
                 msgAudio, msgText, beepAudio, beepText);
             log.info("Node %s: RX timeout %d s (dropped after %d s more)", num, limit, dropSec);
         }
+        // Links that make a loop: the newer one is dropped
+        if (env.str("LOOP_CHECK", "ON") != "OFF") {
+            const int grace = std::max(0, env.getInt("LOOP_GRACE_SEC", 20));
+            bridge.setLoopCheck(true, (unsigned)grace);
+            log.info("Node %s: loop check on (dropped after %d s)", num, grace);
+        }
         // Nodes that bring other nodes into this one are warned, then dropped
         if (env.str("BRIDGE_CHECK", "") == "ON") {
             const int grace = env.getInt("BRIDGE_GRACE_SEC", 60);
