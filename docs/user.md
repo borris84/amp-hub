@@ -535,6 +535,31 @@ in the file, and the number to dial is the node's number.
   secret, every 60 s to 3600 s as it asks. Registering isn't needed to call in; it's
   answered so that a client that wants to register doesn't report an error.
 
+# Broadcasts
+
+A broadcast node is one whose connection takes over the main channel, for example a node
+that plays a news bulletin. While it is connected, only it and the nodes allowed to
+transmit are heard there:
+
+    AMP_BROADCAST_NODES=506316
+    AMP_BROADCAST_ALLOWED=506310,N0CALL     # optional: node numbers or call signs
+
+- It counts as soon as it is connected to the main channel, whichever end dialed.
+- Everyone else still hears the broadcast and the allowed nodes. What they send isn't
+  heard, recorded or streamed, and doesn't key anyone. Nothing is said to them.
+- Their DTMF commands still work: they can go to another channel or to the parrot, where
+  they are heard as usual. The other channels aren't touched.
+- **Hubs that share channels** (trunks) are told, and keep their own callers out of the
+  main channel too, so a caller on a spoke can't be heard by the others on that spoke
+  either. The allowed nodes are allowed on every hub. Set the broadcast nodes on the hub
+  they connect to; the others need nothing (the spokes have to be this version or later).
+- When it disconnects, everyone is heard again. If a spoke stops hearing from the hub
+  with the broadcast (it stops answering), the spoke ends the broadcast itself after
+  20 s.
+- `amp-hub-rx calls` shows the calls that aren't heard as "not heard". The log says when
+  a broadcast starts and ends (`Broadcast:` lines), and when a caller who isn't heard
+  transmits.
+
 # Loops
 
 When two nodes that are linked here are also linked to each other, directly or through

@@ -460,6 +460,16 @@ int main(int argc, const char** argv) {
             bridge.setLoopCheck(true, (unsigned)grace);
             log.info("Node %s: loop check on (dropped after %d s)", num, grace);
         }
+        // Broadcast nodes: while one is connected, only it and the allowed nodes are
+        // heard in the main channel (here and on the hubs trunked to this one)
+        if (env.get("BROADCAST_NODES")) {
+            const auto nodes = splitList(env.get("BROADCAST_NODES"));
+            const auto allowed = env.get("BROADCAST_ALLOWED") ? splitList(env.get("BROADCAST_ALLOWED")) :
+                vector<string>();
+            bridge.setBroadcast(nodes, allowed);
+            log.info("Node %s: %u broadcast node(s), %u allowed to transmit during a broadcast", num,
+                (unsigned)nodes.size(), (unsigned)allowed.size());
+        }
         // Nodes that bring other nodes into this one are warned, then dropped
         if (env.str("BRIDGE_CHECK", "") == "ON") {
             const int grace = env.getInt("BRIDGE_GRACE_SEC", 60);

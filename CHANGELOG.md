@@ -2,6 +2,11 @@
 
 ## Unreleased (borris84 fork)
 
+- Broadcast nodes (`AMP_BROADCAST_NODES`, `AMP_BROADCAST_ALLOWED`): while one is connected,
+  only it and the allowed nodes are heard in the main channel, on this hub and on the hubs
+  that share channels with it (trunks). The others still hear it, and their DTMF commands
+  still work.
+
 - Private nodes can be at a host name (`private put 51018 radio@host.example.com/151018,NONE`):
   calls to one went to 0.0.0.0, only an address worked. The name is looked up for each
   call. The same goes for the full targets of `ilink` and the links file.
