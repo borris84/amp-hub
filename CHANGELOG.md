@@ -2,6 +2,15 @@
 
 ## Unreleased (borris84 fork)
 
+- Private nodes can be at a host name (`private put 51018 radio@host.example.com/151018,NONE`):
+  calls to one went to 0.0.0.0, only an address worked. The name is looked up for each
+  call. The same goes for the full targets of `ilink` and the links file.
+
+- A private node whose URI has another number than its own (51018 above) is known by its
+  own number everywhere: `calls`, link lists, `ilink` 1, 2 and 13. It was known by the
+  number in the URI, so `ilink 2` linked both ways and a permanent link was dialed again
+  while it was up.
+
 - Loop check (`AMP_LOOP_CHECK`, on by default, `AMP_LOOP_GRACE_SEC`): of two links that
   lead to each other the newer one is told and dropped, and a node that is in the network
   already isn't dialed. The bridgeignore list isn't exempt.

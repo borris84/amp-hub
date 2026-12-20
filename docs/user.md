@@ -646,7 +646,9 @@ AllStarLink (its key, or the address its number is registered at). Private nodes
 aren't, can be listed the way rpt.conf's `[nodes]` lists them: the node number and the
 URI it is reached at. The same entry works both ways:
 
-- **calling it:** `ilink 3 1999` (and the links file) goes to that URI;
+- **calling it:** `ilink 3 1999` (and the links file) goes to that URI. A host name is
+  looked up for each call. The URI can ask for another number than the node's own (ex:
+  `51018` at `radio@host.example.com:4569/151018,NONE`): it is 51018 to this hub;
 - **its calls:** a call that says it is 1999 is let in if it comes from that URI's host
   (a host name is looked up again every 5 minutes), and refused if it doesn't.
 
