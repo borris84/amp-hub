@@ -75,6 +75,7 @@
 #include "NodeDatabase.h"
 #include "EchoLinkDirectory.h"
 #include "LineEchoLink.h"
+#include "LineUsrp.h"
 #include "PrivateNodes.h"
 #include "NodeArchive.h"
 #include "StreamMixer.h"
@@ -95,6 +96,8 @@ static const unsigned MAX_CALLS_LIMIT = 1000;
 #define LINE_ID_STATS (12)
 #define LINE_ID_VOTER (19)
 #define LINE_ID_ECHOLINK (21)
+// A node's USRP line is this + the node's index
+#define LINE_ID_USRP_N (60)
 
 using namespace std;
 using namespace kc1fsz;
@@ -696,6 +699,58 @@ int main(int argc, const char** argv) {
         }
     }
 
+    // USRP (ASL3's chan_usrp): a DVSwitch Analog_Bridge or other USRP partner as a
+    // call into a node, AMP_NODE<n>_USRP_RXPORT (where it sends to us) and 
+    // AMP_NODE<n>_USRP_TXPORT (where we send to it), or AMP_NODE<n>_USRP as 
+    // rpt.conf's rxchannel has it: host:txport:rxport
+    vector<unique_ptr<amp::LineUsrp>> usrpLines;
+    for (auto& n : nodes) {
+        const NodeEnv& env = n->env;
+        amp::LineUsrp::Config c;
+        c.node = n->number;
+        c.host = env.str("USRP_HOST", "127.0.0.1", false);
+        c.txPort = env.getInt("USRP_TXPORT", 0, false);
+        c.rxPort = env.getInt("USRP_RXPORT", 0, false);
+        const string one = env.str("USRP", "", false);
+        if (!one.empty()) {
+            // (USRP/ in front, as in rpt.conf, is fine)
+            string v = one;
+            if (v.size() > 5 && (v.compare(0, 5, "USRP/") == 0 || v.compare(0, 5, "usrp/") == 0))
+                v = v.substr(5);
+            const size_t a = v.find(':'), b = a == string::npos ? a : v.find(':', a + 1);
+            if (a == string::npos) {
+                log.error("Node %s: USRP=%s isn't host:txport:rxport: no USRP", n->number.c_str(), one.c_str());
+                continue;
+            }
+            c.host = v.substr(0, a).empty() ? "127.0.0.1" : v.substr(0, a);
+            c.txPort = atoi(v.substr(a + 1, b == string::npos ? string::npos : b - a - 1).c_str());
+            // (no rxport: the same as the txport, as chan_usrp)
+            c.rxPort = b == string::npos ? c.txPort : atoi(v.substr(b + 1).c_str());
+        }
+        if (c.txPort == 0 && c.rxPort == 0)
+            continue;
+        if (c.txPort <= 0 || c.txPort > 65535 || c.rxPort <= 0 || c.rxPort > 65535) {
+            log.error("Node %s: USRP needs both ports (USRP_RXPORT, USRP_TXPORT): no USRP", n->number.c_str());
+            continue;
+        }
+        c.bindAddr = env.str("USRP_BIND", "", false);
+        c.name = env.str("USRP_NAME", "usrp", false).substr(0, 15);
+        c.dtmf = env.str("USRP_DTMF", "ON", false) != "OFF";
+        c.metadata = env.str("USRP_METADATA", "ON", false) != "OFF";
+        const unsigned lineId = LINE_ID_USRP_N + n->index;
+        auto line = make_unique<amp::LineUsrp>(log, clock, lineId, router, n->lineId);
+        if (line->open(c) != 0) {
+            log.error("Node %s: USRP not started", n->number.c_str());
+            continue;
+        }
+        router.addRoute(line.get(), lineId);
+        amp::LineUsrp* u = line.get();
+        n->commands->addExtension("usrp",
+            "usrp                            USRP: its ports, whether it is keyed, who is talking\n",
+            [u](const vector<string>&, bool) { return u->status(); });
+        usrpLines.push_back(std::move(line));
+    }
+
     // Private nodes (rpt.conf's [nodes]): called at their URI, let in from their host
     amp::PrivateNodes privateNodes(log);
     {
@@ -1007,6 +1062,8 @@ int main(int argc, const char** argv) {
 #endif
     if (echoLine)
         tasks2.push_back(echoLine.get());
+    for (auto& u : usrpLines)
+        tasks2.push_back(u.get());
     for (auto& n : nodes)
         tasks2.push_back(n->bridge.get());
     tasks2.push_back(&router);

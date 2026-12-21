@@ -74,6 +74,7 @@ add_executable(amp-hub
   amp-core/src/RtcpPackets.cpp
   amp-core/src/EchoLinkDirectory.cpp
   amp-core/src/LineEchoLink.cpp
+  amp-core/src/LineUsrp.cpp
   amp-core/src/Transcoder_G722.cpp
   amp-core/src/Transcoder_Opus.cpp
   amp-core/src/AppAuthValidatorCurl.cpp
@@ -122,6 +123,7 @@ add_executable(amp-hub
   kc1fsz-tools-cpp/src/NetUtils.cpp
   kc1fsz-tools-cpp/src/MicroDNS.cpp
   kc1fsz-tools-cpp/src/StdPollTimer.cpp
+  kc1fsz-tools-cpp/src/DTMFDetector2.cpp
   kc1fsz-tools-cpp/src/fixed_math.cpp
   kc1fsz-tools-cpp/src/linux/StdClock.cpp
   kc1fsz-tools-cpp/src/linux/MTLog.cpp

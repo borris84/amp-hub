@@ -2,6 +2,16 @@
 
 ## Unreleased (borris84 fork)
 
+- USRP, as ASL3's chan_usrp, for DVSwitch's Analog_Bridge (`AMP_USRP_RXPORT`,
+  `AMP_USRP_TXPORT`, or `AMP_USRP=host:txport:rxport`; per node). The partner is a call
+  into the node that is always there: 8 kHz audio both ways, keyup and unkey, DTMF packets
+  and tones, and DVSwitch's metadata both ways (the SET_INFO call sign is the talker
+  from it, and the hub's talker goes to it). `usrp` tells how it is doing.
+
+- The talker shown to the calls is the one keyed now, and is settled before it is sent
+  (the first one sent in a transmission was the last one's). A caller that gives no
+  call sign is shown by its node number.
+
 - Broadcast nodes (`AMP_BROADCAST_NODES`, `AMP_BROADCAST_ALLOWED`): while one is connected,
   only it and the allowed nodes are heard in the main channel, on this hub and on the hubs
   that share channels with it (trunks). The others still hear it, and their DTMF commands

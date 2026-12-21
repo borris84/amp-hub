@@ -664,6 +664,60 @@ The settings (the call sign and password are the ones EchoLink validated for you
   <number|call>`, `echolink connect <number|call>`, `echolink drop <number|call>`,
   `echolink chat <text>`.
 
+# USRP (DVSwitch)
+
+A node can have a USRP partner, as ASL3's `chan_usrp` gives a node one with
+`rxchannel = USRP/...`: DVSwitch's Analog_Bridge, or another program that speaks USRP. It
+is a call into the node that is always there, as the node's own radio would be. Each
+node can have its own (`AMP_NODE1_USRP_...` for the second node, and so on).
+
+    AMP_USRP_RXPORT=32001
+    AMP_USRP_TXPORT=34001
+
+`RXPORT` is where the hub takes packets: Analog_Bridge's `txPort`. `TXPORT` is where the
+hub sends them: Analog_Bridge's `rxPort`. The partner is on this computer unless
+`AMP_USRP_HOST` says where it is. Or copy the setting from rpt.conf, which has the ports
+the other way around (host, the port the hub sends to, the port it takes packets on):
+
+    AMP_USRP=127.0.0.1:34001:32001
+
+In Analog_Bridge.ini that is:
+
+    [USRP]
+    address = 127.0.0.1
+    txPort = 32001
+    rxPort = 34001
+
+Restart the hub after you change these. The log says what it listens on:
+`USRP 506311: "usrp", in on 127.0.0.1:32001, out to 127.0.0.1:34001`.
+
+- **Audio:** 16 bit linear at 8 kHz, 20 ms a packet, as chan_usrp (DVSwitch's mu-law
+  and ADPCM USRP audio aren't taken, as chan_usrp doesn't take them). What the partner sends is heard on the node; what the
+  node hears goes to the partner, keyed, and a keyup 0 packet when it stops. The partner
+  doesn't hear itself.
+- **Who is talking (metadata):** DVSwitch's SET_INFO packet (the call sign, DMR ID and
+  talk group of a station on the digital side) is the call's talker ID, and goes into the
+  log: `USRP 506311: talker N0CALL, DMR ID 3112345, talk group 91, slot 1`. The other
+  way, the hub sends the partner a SET_INFO with whoever is talking on the node, within a
+  second of the start of a transmission and whenever the talker changes: the call sign
+  that node sent, or else its node number (an app user's call sign). The DMR ID and talk
+  group in it are 0, so Analog_Bridge keeps its own. `AMP_USRP_METADATA=OFF` stops it.
+  Other text from the partner goes into the log.
+- **DTMF:** DTMF packets, and DTMF tones in the partner's audio (as chan_usrp with DTMF
+  decoding on), are commands on the node, as from any caller: `*3`, `*0N` for a channel,
+  and so on. `AMP_USRP_DTMF=OFF` stops the tones being taken as commands.
+- **Not a link:** it isn't in the link lists, `calls`, allmon3 or the stats, isn't
+  dropped by `ilink 6`, and has no time limit or RX timeout, as a node's own radio.
+  During a broadcast it is kept out of the main channel like any caller unless its name
+  (`AMP_USRP_NAME`, default `usrp`) is in `AMP_BROADCAST_ALLOWED`.
+- **Who may send:** with the partner on this computer, the hub listens on 127.0.0.1 only
+  (as chan_usrp). With a partner elsewhere it listens on every address
+  (`AMP_USRP_BIND` to choose one) and takes packets from the partner's address only;
+  open the RX port in the firewall to that address alone.
+- **Asking how it is doing:** `amp-hub-rx usrp` (or `amp-hub-rx "node 1999 usrp"` for
+  another node) gives its ports, whether each side is keyed, the packet counts, and the
+  talkers each way.
+
 # Private Nodes
 
 With `AMP_IAX_AUTHMODE=REQUIRED` a node that calls in has to be registered with
