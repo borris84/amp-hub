@@ -143,7 +143,7 @@ There are a limited number of DTMF commands supported at the moment:
 | *1nnnnn  | Disconnects a node              |
 | *2nnnnn  | Connects to a node in monitor mode (we hear it, it doesn't hear us) |
 | *3nnnnn  | Connects to a node (transceive) |
-| *71      | Disconnects everything except the permanent links |
+| *71      | Disconnects everything except the permanent links (and `AMP_DISCONNECT_ALL_KEEP`) |
 | *70      | Reports all active calls        |
 | *76      | Enter parrot mode (your connection only). In it, 6 is a real time echo and 6 again goes back to the parrot |
 | *0N      | Move your connection to channel N (1 to 9) |
@@ -208,6 +208,13 @@ nodes hear).
 
 `*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
 `AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
+
+`AMP_DISCONNECT_ALL_KEEP` lists nodes (or call signs) that "disconnect all" (`*71`,
+`ilink 6`) leaves connected, though they aren't permanent links: a user's own node
+(ex. the one QSO One connects with), when AllScan's "disconnect before connect" is on.
+Only `*1` or `ilink 1` drops them.
+
+    AMP_DISCONNECT_ALL_KEEP=552613,W1AW
 
 # Several Nodes On One Port
 
@@ -565,13 +572,17 @@ transmit are heard there:
 When two nodes that are linked here are also linked to each other, directly or through
 others, what is said goes round and round. The hub finds this in the link lists that the
 nodes send: two links that each lead to the other, or both to the same node. The one that
-connected last is told, and dropped if the loop is still there after
+reaches fewer nodes (a node that is linked elsewhere too, rather than another hub's
+network; of two that reach as many, the one that connected last) is told, and dropped if
+the loop is still there after
 `AMP_LOOP_GRACE_SEC` (20 by default) and up to 9 s more, which depends on the hub's node
 number so that two hubs don't both break the same loop. It is all in the log ("Loop: ..."). 
 
-- Nobody is exempt, the bridgeignore list included. A permanent link, a trunk or another
-  node of this server is only kept in preference to the other link; if both are, the loop
-  is only logged.
+- Nobody is exempt, the bridgeignore list included. A permanent link, a trunk, another
+  node of this server or a node in `AMP_LOOP_KEEP` is only kept in preference to the other
+  link; if both are, the loop is only logged. `AMP_LOOP_KEEP` is for the links that
+  another hub dials to this one (they aren't permanent links here):
+  `AMP_LOOP_KEEP=503681,503682`.
 - A node that is in the network already, behind another link, isn't dialed (`ilink 3`,
   `*3`). A permanent link waits until it isn't.
 - Private nodes (under 2000), app users and monitor links don't count, nor do links in

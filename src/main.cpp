@@ -409,6 +409,16 @@ int main(int argc, const char** argv) {
                 bridge.setDtmfLinkNodes(list);
                 log.info("Node %s: DTMF link functions only for %u node(s)", num, (unsigned)list.size());
             }
+            // Not dropped by "disconnect all" (ilink 6, *71, as AllScan's "disconnect 
+            // before connect" does), but not permanent links: ilink 1 drops them
+            if (env.get("DISCONNECT_ALL_KEEP")) {
+                const auto list = splitList(env.get("DISCONNECT_ALL_KEEP"));
+                bridge.setDisconnectAllKeep(list);
+                string names;
+                for (const auto& e : list)
+                    names += (names.empty() ? "" : ", ") + e;
+                log.info("Node %s: disconnect all (ilink 6) leaves %s", num, names.c_str());
+            }
         }
         // Who may connect: the lists (a file, read again when it changes) and the 
         // policies for nodes and for apps (open, or allowlist only)
@@ -457,11 +467,16 @@ int main(int argc, const char** argv) {
                 msgAudio, msgText, beepAudio, beepText);
             log.info("Node %s: RX timeout %d s (dropped after %d s more)", num, limit, dropSec);
         }
-        // Links that make a loop: the newer one is dropped
+        // Links that make a loop: the one that reaches fewer nodes (or the newer) is dropped
         if (env.str("LOOP_CHECK", "ON") != "OFF") {
             const int grace = std::max(0, env.getInt("LOOP_GRACE_SEC", 20));
             bridge.setLoopCheck(true, (unsigned)grace);
             log.info("Node %s: loop check on (dropped after %d s)", num, grace);
+            if (env.get("LOOP_KEEP")) {
+                const auto list = splitList(env.get("LOOP_KEEP"));
+                bridge.setLoopKeep(list);
+                log.info("Node %s: loop check keeps %u node(s) (LOOP_KEEP)", num, (unsigned)list.size());
+            }
         }
         // Broadcast nodes: while one is connected, only it and the allowed nodes are
         // heard in the main channel (here and on the hubs trunked to this one)

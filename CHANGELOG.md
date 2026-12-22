@@ -2,6 +2,24 @@
 
 ## Unreleased (borris84 fork)
 
+- `AMP_DISCONNECT_ALL_KEEP`: nodes (or call signs) that "disconnect all" (`ilink 6`, `*71`,
+  AllScan's "disconnect before connect") leaves connected, though they aren't permanent
+  links. `ilink 1` still drops them.
+
+- Loop check: of two links in a loop, the one that reaches fewer nodes is dropped (of two
+  that reach as many, the newer one, as before). A hub's link that another hub dials again
+  each time was the newer one, and was dropped every 40 s in favour of a single node that
+  made the loop. `AMP_LOOP_KEEP` lists links that are kept, as permanent links are.
+
+- IAX2: frames that wait to be sent again are all kept (40 KB a call, from 4 KB). With 48K
+  linear between hubs or a long link list a frame didn't fit, and when it was lost the
+  other end asked for it (VNAK) until the call ended.
+- IAX2: the same VNAK is answered once every 100 ms (app_rpt sends one for every frame past
+  a gap, and each resent everything): with a big net that was hundreds of thousands of
+  packets and log lines a minute, journald dropped most of the log, and the hub stalled
+  for up to half a second. VNAKs, full retransmit buffers and a full socket buffer are
+  logged as a count every 10 s (1 s) instead of each one.
+
 - USRP, as ASL3's chan_usrp, for DVSwitch's Analog_Bridge (`AMP_USRP_RXPORT`,
   `AMP_USRP_TXPORT`, or `AMP_USRP=host:txport:rxport`; per node). The partner is a call
   into the node that is always there: 8 kHz audio both ways, keyup and unkey, DTMF packets
