@@ -81,6 +81,7 @@
 #include "StreamMixer.h"
 #include "PlaybackQueue.h"
 #include "SquelchTrim.h"
+#include "NoiseReducer.h"
 
 // asl-hub
 #include "service-thread.h"
@@ -163,6 +164,7 @@ struct HubNode {
     unsigned lineId = 0;
     amp::StatsCounters stats;
     amp::SquelchTrim trims;
+    amp::DenoiseNodes denoise;
     amp::LinksFile links;
     // Who may connect (ASL3's allowlist/denylist, and the two policies)
     amp::NodeLists lists;
@@ -381,6 +383,19 @@ int main(int argc, const char** argv) {
             bridge.setSquelchTrim(&n.trims);
         }
 
+        // The nodes whose audio goes through noise reduction, kept in a file too
+        {
+            const string file = env.str("DENOISE_FILE", n.index == 0 ? 
+                "/var/lib/amp-hub/denoise.json" : "/var/lib/amp-hub/denoise-" + n.number + ".json", false);
+            string err;
+            if (!n.denoise.load(file, err))
+                log.error("Node %s: noise reduction not loaded: %s", num, err.c_str());
+            else if (!n.denoise.all().empty())
+                log.info("Node %s: noise reduction for %u node(s) from %s", num, 
+                    (unsigned)n.denoise.all().size(), file.c_str());
+            bridge.setDenoise(&n.denoise, []() { return make_unique<amp::NoiseReducer>(); });
+        }
+
         // Sound files played to the conference (amp-hub-rx "rpt playback <node> [-h] <file> ...")
         n.playback = make_unique<amp::PlaybackQueue>(log);
         n.playback->setDirectory(env.str("PLAYBACK_DIR", "/var/lib/amp-hub/sounds"));
@@ -502,6 +517,7 @@ int main(int argc, const char** argv) {
         // The node's commands
         if (n.index == 0) {
             control.setSquelchTrim(&n.trims);
+            control.setDenoise(&n.denoise);
             control.setPlayback(n.playback.get());
             control.setActions(n.nodeActions.get());
             control.setLists(&n.lists);
@@ -510,6 +526,7 @@ int main(int argc, const char** argv) {
         } else {
             n.ownCommands = make_unique<amp::NodeCommands>(n.number, n.stats, time(nullptr));
             n.ownCommands->setSquelchTrim(&n.trims, socketAllows);
+            n.ownCommands->setDenoise(&n.denoise, socketAllows);
             n.ownCommands->setPlayback(n.playback.get(), socketAllows);
             n.ownCommands->setActions(n.nodeActions.get(), socketAllows);
             n.ownCommands->setLists(&n.lists, socketAllows);

@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- Noise reduction (RNNoise) for chosen nodes: `amp-hub-rx "denoise <node> on"`, from the
+  node's next transmission. Kept in `AMP_DENOISE_FILE` (default 
+  `/var/lib/amp-hub/denoise.json`), which can be edited while the hub runs. 
+
 - `AMP_DISCONNECT_ALL_KEEP`: nodes (or call signs) that "disconnect all" (`ilink 6`, `*71`,
   AllScan's "disconnect before connect") leaves connected, though they aren't permanent
   links. `ilink 1` still drops them.

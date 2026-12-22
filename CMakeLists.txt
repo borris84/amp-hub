@@ -114,6 +114,8 @@ add_executable(amp-hub
   amp-core/src/ParrotSummary.cpp
   amp-core/src/WavArchive.cpp
   amp-core/src/SquelchTrim.cpp
+  amp-core/src/NoiseReducer.cpp
+  amp-core/src/rnnoise/rnnoise-all.c
   amp-core/src/PlaybackQueue.cpp
   amp-core/src/voter/VoterUtil.cpp
   amp-core/src/voter/VoterPeer.cpp
@@ -148,6 +150,8 @@ add_executable(amp-hub
   libg722/g722_encode.c
   libg722/g722_decode.c
 )
+# (RNNoise must not be built with -ffast-math)
+set_source_files_properties(amp-core/src/rnnoise/rnnoise-all.c PROPERTIES COMPILE_OPTIONS "-fno-fast-math;-w")
 target_compile_options(amp-hub PRIVATE -Wall -Wpedantic -g -O3 -mtune=native -ffast-math)
 
 add_dependencies(amp-hub libpiper_untar)

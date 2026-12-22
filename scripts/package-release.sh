@@ -32,6 +32,7 @@ if [ ! -d "$BUILD/libpiper-etc" ]; then
 fi
 cp -a "$BUILD"/libpiper-etc/. "$DIR/share/piper/"
 cp etc/$NAME.env etc/$NAME.service "$DIR/etc/"
+cp amp-core/src/rnnoise/COPYING "$DIR/LICENSE.rnnoise"
 echo "$VERSION" > "$DIR/VERSION"
 tar -czf "$OUT/$NAME-$VERSION-$ARCH.tar.gz" -C "$OUT" "$NAME-$VERSION-$ARCH"
 rm -rf -- "${DIR:?}"

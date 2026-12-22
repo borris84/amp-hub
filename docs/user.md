@@ -206,6 +206,25 @@ sending, up to about 60 ms of its tail gets through. What the node sent is still
 counted in the statistics and kept in the archive (the trim only changes what the other
 nodes hear).
 
+# Noise Reduction For A Noisy Node
+
+The hub can take the background noise out of what chosen nodes send, with RNNoise. It is made
+for voices, so don't use it for a node that sends music or data. By node number, or
+call sign for an app, from that node's next transmission:
+
+    amp-hub-rx "denoise 1999 on"            # turn it on
+    amp-hub-rx "denoise 1999"               # see it
+    amp-hub-rx "denoise"                    # see all of them
+    amp-hub-rx "denoise 1999 off"           # turn it off
+
+They are kept in `AMP_DENOISE_FILE` (default `/var/lib/amp-hub/denoise.json`), which looks like
+`{"denoise": {"1999": true, "W1AW": true}}`. As with the squelch trims you can edit it while the
+hub runs, `amp-hub-rx "denoise reload"` reads it right away, and it can't be changed through a
+socket that anybody can write to. A node can have both. The audio is 10 ms later. The archive
+keeps what the node sent, and the parrot's echo mode doesn't use it. Each of these nodes takes
+some CPU while it is transmitting: about 1% of a core of a fast computer, and 15% on a
+Raspberry Pi Zero 2 W.
+
 `*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
 `AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
 
@@ -250,6 +269,7 @@ AllStarLink stats (it is still registered), for example:
 |---|---|---|
 | Links file | `AMP_LINKS_FILE` (`/var/lib/amp-hub/links.json`) | `AMP_NODE<n>_LINKS_FILE` (`/var/lib/amp-hub/links-<number>.json`) |
 | Squelch trims | `AMP_SQUELCH_TRIM_FILE` (`squelch-trim.json`) | `AMP_NODE<n>_SQUELCH_TRIM_FILE` (`squelch-trim-<number>.json`) |
+| Noise reduction | `AMP_DENOISE_FILE` (`denoise.json`) | `AMP_NODE<n>_DENOISE_FILE` (`denoise-<number>.json`) |
 | Icecast streams | `AMP_ICECAST_<s>_...`, `AMP_STREAM_POSITIONS` | `AMP_NODE<n>_ICECAST_<s>_...`, `AMP_NODE<n>_STREAM_POSITIONS` |
 | amp-central | `AMP_CENTRAL_TOKEN` | `AMP_NODE<n>_CENTRAL_TOKEN` (each node is its own hub in amp-central: `hubadd` each number) |
 
@@ -831,7 +851,8 @@ Other commands for the calls:
     amp-hub-rx "rpt lstats 672731"         # app_rpt's list of connections
     amp-hub-rx "rpt nodes 672731"          # the connected nodes
 
-The hub's own commands (`calls`, `call ...`, `links`, `playback ...`, `squelch trim ...`)
+The hub's own commands (`calls`, `call ...`, `links`, `playback ...`, `squelch trim ...`,
+`denoise ...`)
 also work with `rpt` in front, for tools that only let `rpt` commands through.
 
 # Allmon3 (AMI)
