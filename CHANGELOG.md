@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- The parrot (`*76`) can be left with `#` or `*76` again, and says how loud the recording was
+  ("Level is good.") after the peak and the average, before it plays it. Its white noise
+  (DTMF 3) was silent.
+
 - DTMF commands need their `*`: 111 was taken as `*11` (disconnect node 1). The digits in
   the parrot (0 to 6) don't have one, as before.
 

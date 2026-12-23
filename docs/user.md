@@ -145,7 +145,7 @@ There are a limited number of DTMF commands supported at the moment. They all st
 | *3nnnnn  | Connects to a node (transceive) |
 | *71      | Disconnects everything except the permanent links (and `AMP_DISCONNECT_ALL_KEEP`) |
 | *70      | Reports all active calls        |
-| *76      | Enter parrot mode (your connection only). In it, 6 is a real time echo and 6 again goes back to the parrot |
+| *76      | Enter parrot mode (your connection only). In it, 6 is a real time echo and 6 again goes back to the parrot. `#` or `*76` ends it |
 | *0N      | Move your connection to channel N (1 to 9) |
 | *77      | Turn the node's archive on (see below; only the nodes in `AMP_DTMF_LINK_NODES`) |
 | *78      | Turn the node's archive off |
