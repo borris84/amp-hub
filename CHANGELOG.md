@@ -2,6 +2,13 @@
 
 ## Unreleased (borris84 fork)
 
+- DTMF commands need their `*`: 111 was taken as `*11` (disconnect node 1). The digits in
+  the parrot (0 to 6) don't have one, as before.
+
+- DTMF tones in a USRP partner's audio are recognized much more reliably. The digits 3, B and C
+  were mostly missed unless their lower tone was the stronger one, and others were lost to a
+  short dropout. Voices are taken for a digit less often too.
+
 - Opus: the last few milliseconds of a transmission were heard at the start of the next one
   (a click, or a bit of a word). Fixed for what is sent and what is received; it is gone 
   completely when the other end has this version too.

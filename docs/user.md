@@ -136,7 +136,7 @@ Check the log file for errors:
 
 # DTMF Commands Supported
 
-There are a limited number of DTMF commands supported at the moment:
+There are a limited number of DTMF commands supported at the moment. They all start with `*`:
 
 | DTMF     | Function                        |
 |----------|---------------------------------|
