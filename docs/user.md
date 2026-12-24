@@ -1058,6 +1058,12 @@ again whenever it is saved. The format is described in the asl-parrot project's
 (default 500) is how long the parrot waits after it starts transmitting before it
 speaks, for radios that need a moment to key up.
 
+The parrot judges the level from the average (of the loudest second, in dBFS), which follows how
+loud a voice sounds: way, way too high (-16 and up), critically high (-19), high (-22), good (-30), 
+low (-39), very low (-59), and below that "Sorry, I didn't hear anything." with nothing played back. The 
+peak is said too. It starts right away, without the `greeting.connected` and `greeting.unregistered` 
+blocks and the network test of a parrot that is called.
+
 DTMF 6 in the parrot is a real time echo: it says "Real time echo mode." (the `echo`
 block) and then sends back whatever the caller sends, about 80 ms later, with no
 recording and nothing said about it. DTMF 6 again says "Back to the parrot." (the

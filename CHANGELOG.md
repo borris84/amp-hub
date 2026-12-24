@@ -2,6 +2,13 @@
 
 ## Unreleased (borris84 fork)
 
+- The parrot (`*76`) judges the level from the average (the loudest second) in place of the peak, 
+  which follows how loud a voice sounds. There are seven levels: way, way too high (-16 dBFS and up), 
+  critically high (-19), high (-22), good (-30), low (-39), very low (-59), and below that "Sorry, I didn't 
+  hear anything." The peak is still said.
+- The parrot (`*76`) is ready right away: it no longer says "Parrot connected. Stand by." and 
+  "Node is unregistered" first, only the CODEC and "Ready to record."
+
 - The parrot (`*76`) can be left with `#` or `*76` again, and says how loud the recording was
   ("Level is good.") after the peak and the average, before it plays it. Its white noise
   (DTMF 3) was silent.
