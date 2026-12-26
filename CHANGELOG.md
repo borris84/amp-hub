@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- The version that AllStarLink's stats show says which program it is: "amp-hub-2026.12.28", not only "2026.12.28".
+
+- A node that is keyed very often sends fewer key and unkey reports to AllStarLink: a burst of 25,
+  then one every 10 seconds, and none for at least a minute if the server says there are too many.
+  It allows 60 in 5 minutes, and blocks an address that keeps going over that.
+
 - The parrot (`*76`) judges the level from the average (the loudest second) in place of the peak, 
   which follows how loud a voice sounds. There are seven levels: way, way too high (-16 dBFS and up), 
   critically high (-19), high (-22), good (-30), low (-39), very low (-59), and below that "Sorry, I didn't 

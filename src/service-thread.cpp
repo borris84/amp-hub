@@ -75,7 +75,9 @@ void service_thread(Log* l, const char* version, const std::vector<ServiceNode>*
             reg->configure(getenv("AMP_ASL_REG_URL"), n.number.c_str(), n.password.c_str(), 
                 atoi(getenv("AMP_IAX_PORT")));
         registerTasks.push_back(std::move(reg));
-        auto stats = std::make_unique<StatsTask>(log, clock, version);
+        // (the stats say which program it is too: "amp-hub-2026.12.28")
+        auto stats = std::make_unique<StatsTask>(log, clock, 
+            (std::string("amp-hub-") + version).c_str());
         if (!n.statUrl.empty())
             stats->configure(n.statUrl.c_str(), n.number.c_str());
         stats->setCounters(n.counters);
