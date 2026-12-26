@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- DTMF mute (`AMP_DTMF_MUTE=ON`, off by default): a caller that sends DTMF is muted from the
+  first digit until it stops transmitting, and nobody hears any of the tones. Its commands still
+  work. All audio is 60 ms later when this is on. See "DTMF Mute" in docs/user.md.
+
 - The version that AllStarLink's stats show says which program it is: "amp-hub-2026.12.28", not only "2026.12.28".
 
 - A node that is keyed very often sends fewer key and unkey reports to AllStarLink: a burst of 25,

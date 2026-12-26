@@ -396,6 +396,12 @@ int main(int argc, const char** argv) {
             bridge.setDenoise(&n.denoise, []() { return make_unique<amp::NoiseReducer>(); });
         }
 
+        // A caller that sends DTMF is muted until it stops transmitting
+        if (env.str("DTMF_MUTE", "") == "ON") {
+            bridge.setDtmfMute(true);
+            log.info("Node %s: callers that send DTMF are muted until they stop transmitting", num);
+        }
+
         // Sound files played to the conference (amp-hub-rx "rpt playback <node> [-h] <file> ...")
         n.playback = make_unique<amp::PlaybackQueue>(log);
         n.playback->setDirectory(env.str("PLAYBACK_DIR", "/var/lib/amp-hub/sounds"));

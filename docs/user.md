@@ -255,7 +255,7 @@ AllStarLink (with its own password) and reported to the stats server.
 the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
-`PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`,
+`PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`, `DTMF_MUTE`,
 `TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_TEXT_ALONE`,
 `APP_GREETING_DELAY_MS`, `ASL_STAT_URL` and the
 `PARROT_...` settings. `AMP_NODE<n>_ASL_STAT_URL=OFF` keeps a node out of the
@@ -401,6 +401,33 @@ amp-central. Trunk calls between hubs never time out: on a spoke, set the limit 
 the spoke times out its own nodes; on a core it covers only what is connected to the core
 itself (app users, nodes), not the spokes. Each node can have its own settings
 (`AMP_NODE<n>_RX_TIMEOUT_SEC` and so on).
+
+# DTMF Mute
+
+Someone who keys in a command slowly holds up everybody else, above all on simplex nodes, 
+and an ASL node only mutes the tones after a moment, so a blip of each one is heard. The hub
+can mute a caller as soon as it sends DTMF, for the rest of that transmission:
+
+    AMP_DTMF_MUTE=ON        # default OFF; AMP_NODE<n>_DTMF_MUTE for one node
+
+- **None of the tones are heard,** not even the start of the first one: the audio of every 
+  caller is held for 60 ms, which is longer than it takes to recognize a digit, and what is 
+  held then is thrown away. That is also the cost: with this on, everyone is heard 60 ms later.
+- The others stop receiving that caller, so their nodes unkey and the net can go on. 
+- It is heard again the next time it transmits (after it unkeys, or after half a second with
+  no audio from a node or app that doesn't say when it unkeys).
+- The commands still work, and nothing changes in the parrot.
+- Digits that a node or app sends as data, with no tones in the audio, mute it in the same
+  way if it is transmitting at that moment.
+- A voice can be taken for a digit, but very rarely: in tests with 5 hours of recorded speech
+  it never happened, and with the same speech made to sound like five kinds of poor radio (26
+  hours in all) it happened twice. The caller is then muted until it unkeys.
+- A digit in a lot of noise takes longer to recognize (about 0.1 s), so a little of it can be
+  heard. So can a blip shorter than about 1/20 s from a node that uses the GSM codec.
+- A link to another system is one caller: if somebody there sends DTMF, everything from that 
+  link is muted until it unkeys. Trunks between hubs are never muted: turn this on on each hub.
+- While it is muted a caller shows as "DTMF mute" in `amp-hub-rx calls`, and the log says who 
+  sent which digit. The archive still has all that it sent.
 
 # Allow And Deny Lists
 
