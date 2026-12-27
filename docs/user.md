@@ -143,7 +143,10 @@ There are a limited number of DTMF commands supported at the moment. They all st
 | *1nnnnn  | Disconnects a node              |
 | *2nnnnn  | Connects to a node in monitor mode (we hear it, it doesn't hear us) |
 | *3nnnnn  | Connects to a node (transceive) |
-| *71      | Disconnects everything except the permanent links (and `AMP_DISCONNECT_ALL_KEEP`) |
+| *71, *806 | Disconnects everything except the permanent links (and `AMP_DISCONNECT_ALL_KEEP`) |
+| *811nnnnn | Removes a permanent link, and disconnects the node (only the nodes in `AMP_DTMF_LINK_NODES`) |
+| *812nnnnn | Makes a permanent link in monitor mode (the same) |
+| *813nnnnn | Makes a permanent link, transceive (the same) |
 | *70      | Reports all active calls        |
 | *76      | Enter parrot mode (your connection only). In it, 6 is a real time echo and 6 again goes back to the parrot. `#` or `*76` ends it |
 | *0N      | Move your connection to channel N (1 to 9) |
@@ -225,7 +228,7 @@ keeps what the node sent, and the parrot's echo mode doesn't use it. Each of the
 some CPU while it is transmitting: about 1% of a core of a fast computer, and 15% on a
 Raspberry Pi Zero 2 W.
 
-`*1`, `*2`, `*3` and `*71` can be pressed by anybody on the hub unless
+`*1`, `*2`, `*3`, `*71` and `*806` can be pressed by anybody on the hub unless
 `AMP_DTMF_LINK_NODES` lists the nodes (or call signs) that may use them.
 
 `AMP_DISCONNECT_ALL_KEEP` lists nodes (or call signs) that "disconnect all" (`*71`,
@@ -568,6 +571,13 @@ loudness, `AMP_TTS_LUFS=OFF` leaves speech as it comes.
 **"Node ... connected/disconnected"** is only said to the callers who just gave a
 link command (`*3`, `ilink`), never to everyone, and is off unless
 `AMP_LINK_ANNOUNCEMENTS=ON`.
+
+**Telling the other nodes.** `AMP_LINK_TELEMETRY=ON` tells the nodes that are connected about each one that connects or 
+disconnects, and passes on what they say about theirs, as AllStarLink nodes do. It is text, not audio: each node decides
+whether it says it ("523790 connected to 506311"). Ampersand for a node does if **Announce Connections** includes the nodes
+behind its links. An AllStarLink node does if its telemetry is on (`telemdefault = 1`; with 2, only for a short time after a 
+command), and may then transmit it, so on a busy hub this can be a lot of talk on the air. It is off by default. Every hub 
+between two nodes needs it.
 
 # Greeting App Callers
 

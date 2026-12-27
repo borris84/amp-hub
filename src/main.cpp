@@ -931,6 +931,11 @@ int main(int argc, const char** argv) {
         0, 0, 
         LINE_ID_BRIDGE, PUBLIC_USER, iax2CallSpace, MAX_CALLS);
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
+    // Tell the links about the nodes that come and go, as app_rpt does
+    {
+        const char* t = getenv("AMP_LINK_TELEMETRY");
+        iax2Channel1.setLinkTelemetry(t && strcmp(t, "ON") == 0);
+    }
     for (const auto& n : nodes)
         iax2Channel1.setNodeLine(n->number, n->lineId);
     for (const auto& b : backdoors)

@@ -2,6 +2,13 @@
 
 ## Unreleased (borris84 fork)
 
+- Link telemetry (`AMP_LINK_TELEMETRY=ON`, off by default): the nodes that are connected are told about each one that 
+  connects or disconnects, and what they say about theirs is passed on, as AllStarLink nodes do. See "Telling the other 
+  nodes" in docs/user.md.
+
+- DTMF commands for the permanent links, with AllStarLink 3's numbers: `*811` and a node removes one, `*812` makes one in 
+  monitor mode and `*813` in transceive mode, only for the nodes in `AMP_DTMF_LINK_NODES`. `*806` is the same as `*71`.
+
 - Less delay: what comes in was always held for 200 ms, so that late packets could still be 
   played. Now it is held for as long as each connection needs, 40 to 200 ms 
   (`AMP_JITTER_MIN_MS`, `AMP_JITTER_MAX_MS`). See "Audio Delay" in docs/user.md.
