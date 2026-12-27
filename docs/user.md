@@ -256,6 +256,7 @@ the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
 `PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`, `DTMF_MUTE`,
+the `NOISE_...` settings,
 `TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_TEXT_ALONE`,
 `APP_GREETING_DELAY_MS`, `ASL_STAT_URL` and the
 `PARROT_...` settings. `AMP_NODE<n>_ASL_STAT_URL=OFF` keeps a node out of the
@@ -428,6 +429,47 @@ can mute a caller as soon as it sends DTMF, for the rest of that transmission:
   link is muted until it unkeys. Trunks between hubs are never muted: turn this on on each hub.
 - While it is muted a caller shows as "DTMF mute" in `amp-hub-rx calls`, and the log says who 
   sent which digit. The archive still has all that it sent.
+
+# Noise Check
+
+A node with its squelch open, or with a bad cable, can fill the conference with noise for 
+minutes. The hub can mute it, and in the end tell it so and disconnect it:
+
+    AMP_NOISE_CHECK=ON          # default OFF
+
+What counts as noise: an open squelch (with the filters that radios have, or without), other
+steady hash, and the buzz of the mains (50 or 60 Hz with harmonics), when there is nothing 
+else in the audio. A voice with noise or hum behind it is fine, and so are test tones, quiet
+backgrounds and pauses.
+
+1. After 2 seconds of it (`AMP_NOISE_SEC`, at least 1) the caller is muted until it stops 
+   transmitting. Those 2 seconds are heard by the others. After a voice in the same 
+   transmission it takes 3 seconds more, as somebody may only be thinking.
+2. The same happens the second time.
+3. The third time (`AMP_NOISE_STRIKES`) it is muted too, and when it has stopped transmitting
+   it gets a message that only it hears, and is disconnected.
+
+The times count for one connection, and are forgotten when there is no noise for an hour 
+(`AMP_NOISE_FORGET_MIN`). `AMP_NOISE_STRIKES=0` only mutes, and never disconnects anybody.
+
+The message is `AMP_NOISE_WARNING`. `$node`, `$call` and `$our_node` are filled in as in the
+bridging warning (see below), and **`$clip` is where the caller's own noise is played back**: 
+put it first, last or in the middle, or leave it out for no playback. The default is
+
+    AMP_NOISE_WARNING="Attention, node $node $call. You are sending noise to $our_node, which is potentially harmful interference to the network. This is what we hear from you. $clip Please check your equipment. You are now being disconnected."
+
+`AMP_NOISE_CLIP_SEC` (default 3, up to 10) is how much is played. It is only kept in memory, so 
+this works without the archive, and it isn't played louder than the speech.
+
+- Noise under -36 dBFS (`AMP_NOISE_LEVEL_DB`) is left alone. 
+- `AMP_NOISE_IGNORE=503681,503682` are nodes or call signs that are never checked. Trunks
+  between hubs aren't either (turn this on on each hub), and permanent links are muted but not
+  disconnected.
+- A caller whose voice is as weak as the noise behind it can be taken for noise.
+- A node that never stops transmitting stays muted, and isn't told anything, since it couldn't 
+  hear it. `AMP_RX_TIMEOUT_DROP_SEC` (see RX Timeout) disconnects it.
+- Noise in bursts that are shorter than `AMP_NOISE_SEC` isn't muted.
+- A muted caller shows as "noise mute" in `amp-hub-rx calls`, and the log says who and why.
 
 # Allow And Deny Lists
 

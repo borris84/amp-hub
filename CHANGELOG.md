@@ -2,6 +2,11 @@
 
 ## Unreleased (borris84 fork)
 
+- Noise check (`AMP_NOISE_CHECK=ON`, off by default): a caller that sends nothing but noise (open 
+  squelch, hash, 50 or 60 Hz buzz) for 2 seconds is muted until it stops transmitting. After the 
+  third time it is told so, hears a few seconds of its own noise, and is disconnected. The message 
+  and where the noise is played in it can be set. See "Noise Check" in docs/user.md.
+
 - DTMF mute (`AMP_DTMF_MUTE=ON`, off by default): a caller that sends DTMF is muted from the
   first digit until it stops transmitting, and nobody hears any of the tones. Its commands still
   work. All audio is 60 ms later when this is on. See "DTMF Mute" in docs/user.md.
