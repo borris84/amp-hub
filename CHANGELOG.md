@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- Less delay: what comes in was always held for 200 ms, so that late packets could still be 
+  played. Now it is held for as long as each connection needs, 40 to 200 ms 
+  (`AMP_JITTER_MIN_MS`, `AMP_JITTER_MAX_MS`). See "Audio Delay" in docs/user.md.
+
 - Noise check (`AMP_NOISE_CHECK=ON`, off by default): a caller that sends nothing but noise (open 
   squelch, hash, 50 or 60 Hz buzz) for 2 seconds is muted until it stops transmitting. After the 
   third time it is told so, hears a few seconds of its own noise, and is disconnected. The message 

@@ -397,6 +397,14 @@ int main(int argc, const char** argv) {
             bridge.setDenoise(&n.denoise, []() { return make_unique<amp::NoiseReducer>(); });
         }
 
+        // The delay of what comes in, which gives late frames time to get here
+        {
+            const unsigned minMs = std::clamp(env.getInt("JITTER_MIN_MS", 40), 20, 500);
+            const unsigned maxMs = std::clamp(env.getInt("JITTER_MAX_MS", 200), (int)minMs, 500);
+            bridge.setJitterBuffer(minMs, maxMs);
+            log.info("Node %s: jitter buffer %u to %u ms", num, minMs, maxMs);
+        }
+
         // A caller that sends DTMF is muted until it stops transmitting
         if (env.str("DTMF_MUTE", "") == "ON") {
             bridge.setDtmfMute(true);

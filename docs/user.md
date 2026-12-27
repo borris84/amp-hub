@@ -403,6 +403,24 @@ the spoke times out its own nodes; on a core it covers only what is connected to
 itself (app users, nodes), not the spokes. Each node can have its own settings
 (`AMP_NODE<n>_RX_TIMEOUT_SEC` and so on).
 
+# Audio Delay (Jitter Buffer)
+
+The audio that comes in is held for a moment, so that packets that are late still get here in 
+time to be played. How long follows what each connection needs: about 40 to 60 ms on a good one,
+up to 200 ms on a bad one. It was always 200 ms before.
+
+    AMP_JITTER_MIN_MS=40        # the default; 20 to 500
+    AMP_JITTER_MAX_MS=200       # the default; AMP_NODE<n>_JITTER_... for one node
+
+- It is set at the start of each transmission, from how late the packets were before. The first
+  transmission of a call starts at 100 ms, because nothing is known yet.
+- When packets keep coming too late in the middle of a transmission, the delay goes up at once.
+- If you hear short dropouts on a bad connection, raise the minimum. The same number for both is
+  a fixed delay: `200` and `200` is how it was.
+- The log says what it is: "Start TS ..., delay 40 ms".
+- Each hub on the way adds its own delay, so it counts twice for nodes that are on two hubs.
+- The parrot's real time echo has its own setting, `AMP_PARROT_ECHO_JITTER_MS`.
+
 # DTMF Mute
 
 Someone who keys in a command slowly holds up everybody else, above all on simplex nodes, 
