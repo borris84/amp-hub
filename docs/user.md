@@ -990,7 +990,8 @@ to be opened on the hub:
     AMP_CENTRAL_URL=wss://central.example.com/hub
     AMP_CENTRAL_TOKEN=<the token that "amp_central hubadd" printed>
 
-The hub sends who is connected (and who is talking) whenever it changes, and runs the
+The hub sends who is connected (and who is talking) whenever it changes, its noise reduction, squelch trims, permanent 
+links and stereo positions, and what is turned on in its settings (no passwords or secrets), and runs the
 commands that people send from the page (the same commands as `amp-hub-rx`; the server
 decides who may send which). The connection is dialed again when it drops.
 `AMP_CENTRAL_WRITE=OFF` lets the server look but not change anything. The server's

@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- amp-central gets more from the hub: which callers aren't heard and why (DTMF mute, noise check, a broadcast), the
+  nodes behind each link, noise reduction, squelch trims, permanent links, stereo positions, and what is turned on in 
+  the hub's settings. It needs the amp-central of the same time to show them.
+
 - Link telemetry (`AMP_LINK_TELEMETRY=ON`, off by default): the nodes that are connected are told about each one that 
   connects or disconnects, and what they say about theirs is passed on, as AllStarLink nodes do. See "Telling the other 
   nodes" in docs/user.md.

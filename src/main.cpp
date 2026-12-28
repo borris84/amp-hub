@@ -36,6 +36,8 @@
 #include <curl/curl.h>
 
 // KC1FSZ
+#include <nlohmann/json.hpp>
+
 #include "kc1fsz-tools/Log.h"
 #include "kc1fsz-tools/MTLog2.h"
 #include "kc1fsz-tools/linux/StdClock.h"
@@ -157,6 +159,52 @@ static vector<string> splitList(const string& s) {
     return out;
 }
 
+/** 
+ * What is turned on for a node, for amp-central's page: [{"key", "name", "value", "on"}]. The page
+ * shows it as it is, so that a new setting only has to be added here.
+ */
+static string centralSettings(const NodeEnv& env) {
+    nlohmann::json all = nlohmann::json::array();
+    auto add = [&all](const char* key, const char* name, bool on, const string& value, 
+        const string& off = "off") {
+        all.push_back({ { "key", string("AMP_") + key }, { "name", name }, { "on", on }, 
+            { "value", on ? value : off } });
+    };
+    auto isOn = [&env](const char* key) { return env.str(key, "") == "ON"; };
+    auto list = [&env](const char* key) {
+        string r;
+        for (const auto& e : splitList(env.str(key, "")))
+            r += (r.empty() ? "" : ", ") + e;
+        return r;
+    };
+    auto sec = [&env](const char* key, int def) { return to_string(std::max(0, env.getInt(key, def))) + " s"; };
+
+    const int strikes = std::max(0, env.getInt("NOISE_STRIKES", 3));
+    add("NOISE_CHECK", "Noise check", isOn("NOISE_CHECK"), strikes == 0 ? string("on, callers are only muted") :
+        "on, callers are dropped after " + to_string(strikes) + " time" + (strikes == 1 ? "" : "s"));
+    add("DTMF_MUTE", "DTMF mute", isOn("DTMF_MUTE"), "on");
+    add("RX_TIMEOUT_SEC", "RX timeout", env.getInt("RX_TIMEOUT_SEC", 0) > 0, "after " + sec("RX_TIMEOUT_SEC", 0));
+    add("BRIDGE_CHECK", "Bridging check", isOn("BRIDGE_CHECK"), 
+        "on, dropped " + sec("BRIDGE_GRACE_SEC", 60) + " after the warning");
+    add("LOOP_CHECK", "Loop check", env.str("LOOP_CHECK", "ON") != "OFF", "on, dropped after " + sec("LOOP_GRACE_SEC", 20));
+    add("BROADCAST_NODES", "Broadcast nodes", !list("BROADCAST_NODES").empty(), list("BROADCAST_NODES"), "none");
+    add("DTMF_LINK_NODES", "DTMF link commands", !list("DTMF_LINK_NODES").empty(), 
+        "only from " + list("DTMF_LINK_NODES"), "from anybody (the permanent ones from nobody)");
+    add("DISCONNECT_ALL_KEEP", "Kept by \"disconnect all\"", !list("DISCONNECT_ALL_KEEP").empty(), 
+        list("DISCONNECT_ALL_KEEP"), "only permanent links");
+    const char* telemetry = getenv("AMP_LINK_TELEMETRY");
+    add("LINK_TELEMETRY", "Link telemetry", telemetry && string(telemetry) == "ON", "on");
+    add("LINK_ANNOUNCEMENTS", "Link announcements", isOn("LINK_ANNOUNCEMENTS"), "on");
+    const int channels = env.getInt("CHANNEL_MAX", 9);
+    add("CHANNEL_MAX", "Channels", channels > 0, "1 to " + to_string(channels));
+    const int minMs = std::clamp(env.getInt("JITTER_MIN_MS", 40), 20, 500);
+    add("JITTER_MIN_MS", "Jitter buffer", true, to_string(minMs) + " to " + 
+        to_string(std::clamp(env.getInt("JITTER_MAX_MS", 200), minMs, 500)) + " ms");
+    add("PARROT_ECHO", "Parrot's real time echo", env.str("PARROT_ECHO", "ON") != "OFF", "on");
+    add("PARROT_ARCHIVE", "Parrot's archive", isOn("PARROT_ARCHIVE"), "on");
+    return all.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
 /** Everything that one node has of its own. */
 struct HubNode {
     unsigned index = 0;
@@ -181,7 +229,10 @@ struct HubNode {
     vector<PCM16Frame> appGreeting;
 #ifdef AMP_ICECAST
     unique_ptr<amp::StreamService> streams;
+    // (there is at least one stream)
+    bool streaming = false;
 #endif
+    bool usrp = false;
     unique_ptr<amp::CentralLink> central;
     unique_ptr<amp::NodeArchive> archive;
 };
@@ -623,6 +674,7 @@ int main(int argc, const char** argv) {
         if (n.streams->configureFromEnv(n.index == 0 ? "Ampersand Hub" : "Ampersand Hub " + n.number, 
             streamEnv) > 0) {
             bridge.setTap(n.streams->tap());
+            n.streaming = true;
             amp::StreamService* ss = n.streams.get();
             n.commands->addExtension("stream",
                 "stream positions                The fixed stereo positions of the stream\n"
@@ -815,6 +867,7 @@ int main(int argc, const char** argv) {
         n->commands->addExtension("usrp",
             "usrp                            USRP: its ports, whether it is keyed, who is talking\n",
             [u](const vector<string>&, bool) { return u->status(); });
+        n->usrp = true;
         usrpLines.push_back(std::move(line));
     }
 
@@ -875,6 +928,40 @@ int main(int argc, const char** argv) {
                     string& data, uint64_t& size, string& err) {
                     return a->read(name, off, len, data, size, err); });
                 n.central->addStatus("archive", [a]() { return a->statusJson(); });
+            }
+            // What is kept in files and can be changed while the hub runs
+            n.central->addStatus("denoise", [&n]() { 
+                nlohmann::json j = nlohmann::json::array();
+                for (const auto& d : n.denoise.all())
+                    j.push_back(d.first);
+                return j.dump(); 
+            });
+            n.central->addStatus("trims", [&n]() { return nlohmann::json(n.trims.all()).dump(); });
+            // (not the targets: they can have secrets in them)
+            n.central->addStatus("links", [&n]() { 
+                nlohmann::json j = nlohmann::json::array();
+                for (const auto& l : n.links.all())
+                    j.push_back({ { "node", l.node }, { "mode", string(1, l.mode) }, { "trunk", l.trunk } });
+                return j.dump(); 
+            });
+#ifdef AMP_ICECAST
+            if (n.streaming)
+                n.central->addStatus("positions", [&n]() { 
+                    nlohmann::json j = nlohmann::json::object();
+                    for (const auto& p : n.streams->mixer().getPositions())
+                        j[p.first] = (int)lrintf(p.second * 100.0f);
+                    return j.dump(); 
+                });
+#endif
+            // What is on, and which of the optional commands it has
+            n.central->addHello("settings", centralSettings(n.env));
+            {
+                nlohmann::json f = nlohmann::json::array({ "private" });
+                if (echoLine)
+                    f.push_back("echolink");
+                if (n.usrp)
+                    f.push_back("usrp");
+                n.central->addHello("features", f.dump());
             }
             std::string err;
             if (!n.central->start(genv("AMP_CENTRAL_URL"), token, genv("AMP_CENTRAL_CA_FILE"),
