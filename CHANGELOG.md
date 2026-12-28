@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- Link telemetry (`AMP_LINK_TELEMETRY=ON`) goes over the trunks between hubs too. Without it, a node on another hub 
+  of the same network was only announced as "behind" the hub that you are connected to.
+
 - amp-central gets more from the hub: which callers aren't heard and why (DTMF mute, noise check, a broadcast), the
   nodes behind each link, noise reduction, squelch trims, permanent links, stereo positions, and what is turned on in 
   the hub's settings. It needs the amp-central of the same time to show them.

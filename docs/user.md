@@ -577,7 +577,7 @@ disconnects, and passes on what they say about theirs, as AllStarLink nodes do. 
 whether it says it ("523790 connected to 506311"). Ampersand for a node does if **Announce Connections** includes the nodes
 behind its links. An AllStarLink node does if its telemetry is on (`telemdefault = 1`; with 2, only for a short time after a 
 command), and may then transmit it, so on a busy hub this can be a lot of talk on the air. It is off by default. Every hub 
-between two nodes needs it.
+between two nodes needs it, trunk spokes and the core included.
 
 # Greeting App Callers
 
