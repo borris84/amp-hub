@@ -258,7 +258,7 @@ AllStarLink (with its own password) and reported to the stats server.
 the usual `AMP_<setting>` is used, so settings can be shared. For example
 `AMP_NODE1_CHANNEL_MAX=3` gives node 1 three channels while the others use
 `AMP_CHANNEL_MAX`. This works for `CHANNEL_MAX`, `CHANNEL_IDLE_SEC`,
-`PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`, `DTMF_MUTE`,
+`PLAYBACK_DIR`, `PLAYBACK_LEAD_IN_MS`, `PLAYBACK_IDLE_MS`, `DTMF_LINK_NODES`, `DTMF_MUTE`, `AMI_HIDE_KEYED`,
 the `NOISE_...` settings,
 `TRUNK_CHANNEL_IDLE_SEC`, `APP_GREETING_FILE`, `APP_GREETING_TEXT`, `APP_GREETING_TEXT_ALONE`,
 `APP_GREETING_DELAY_MS`, `ASL_STAT_URL` and the
@@ -980,6 +980,20 @@ In allmon3's `allmon3.ini` the hub is set up like any node:
 What it answers: `Login`, `Logoff`, `Ping`, `Command` (any `amp-hub-rx` command,
 plus `core show version` and `core show uptime`), and `RptStatus` with `XStat` and
 `SawStat`. There are no events.
+
+**Nodes that never show as transmitting.** When nodes are linked together, each one shows the
+link to the next one as transmitting whenever anybody behind it talks. `AMP_AMI_HIDE_KEYED` 
+lists connected nodes (or call signs) that are never shown as transmitting, so that only the 
+station that is really talking stands out. For example, when 503681 links 503680 and 503682 together:
+
+    AMP_AMI_HIDE_KEYED=503680,503681,503682
+
+If the nodes are on the same hub, that one line is enough. Otherwise each hub lists the nodes that 
+are linked to it. `AMP_NODE<n>_AMI_HIDE_KEYED` is for one node only. These nodes are still in the 
+list of connections and are heard as usual, but the time since they last transmitted isn't shown 
+either. This is for the manager (allmon3, Supermon) and the `rpt` commands: the hub's own `calls`, 
+its web page and amp-central still show everything. The node's own status (`RPT_RXKEYED` and
+`RPT_TXKEYED`) doesn't change either: it still says that something is received or sent.
 
 # Central Management (amp-central)
 

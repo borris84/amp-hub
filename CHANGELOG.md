@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- `AMP_AMI_HIDE_KEYED` lists connected nodes that never show as transmitting in the manager (allmon3, Supermon), ex: 
+  the ones that only link other nodes together. See "Nodes that never show as transmitting" in docs/user.md.
+
 - Link telemetry (`AMP_LINK_TELEMETRY=ON`) goes over the trunks between hubs too. Without it, a node on another hub 
   of the same network was only announced as "behind" the hub that you are connected to.
 

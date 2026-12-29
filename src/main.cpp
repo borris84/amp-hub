@@ -190,6 +190,8 @@ static string centralSettings(const NodeEnv& env) {
     add("BROADCAST_NODES", "Broadcast nodes", !list("BROADCAST_NODES").empty(), list("BROADCAST_NODES"), "none");
     add("DTMF_LINK_NODES", "DTMF link commands", !list("DTMF_LINK_NODES").empty(), 
         "only from " + list("DTMF_LINK_NODES"), "from anybody (the permanent ones from nobody)");
+    add("AMI_HIDE_KEYED", "Never transmitting in the manager", !list("AMI_HIDE_KEYED").empty(), 
+        list("AMI_HIDE_KEYED"), "every node is shown as it is");
     add("DISCONNECT_ALL_KEEP", "Kept by \"disconnect all\"", !list("DISCONNECT_ALL_KEEP").empty(), 
         list("DISCONNECT_ALL_KEEP"), "only permanent links");
     const char* telemetry = getenv("AMP_LINK_TELEMETRY");
@@ -489,6 +491,12 @@ int main(int argc, const char** argv) {
                 const auto list = splitList(env.get("DTMF_LINK_NODES"));
                 bridge.setDtmfLinkNodes(list);
                 log.info("Node %s: DTMF link functions only for %u node(s)", num, (unsigned)list.size());
+            }
+            // Shown as connected in the manager (allmon3, Supermon), but never as transmitting
+            if (env.get("AMI_HIDE_KEYED")) {
+                const auto list = splitList(env.get("AMI_HIDE_KEYED"));
+                bridge.setHideKeyed(list);
+                log.info("Node %s: %u node(s) never show as transmitting in the manager", num, (unsigned)list.size());
             }
             // Not dropped by "disconnect all" (ilink 6, *71, as AllScan's "disconnect 
             // before connect" does), but not permanent links: ilink 1 drops them
