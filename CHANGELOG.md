@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- The answer to a POKE ("are you there?") is the same as Asterisk's. Transceive (the Mac app) didn't take ours, so its 
+  connect button stayed off for these nodes.
+
 - Text, key-up and other messages from nodes are acknowledged right away, and again when they are sent again. Without that, 
   a SharkRF M1KE with newer firmware gave up on its call after some seconds and called again, over and over.
 
