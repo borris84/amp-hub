@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- Text, key-up and other messages from nodes are acknowledged right away, and again when they are sent again. Without that, 
+  a SharkRF M1KE with newer firmware gave up on its call after some seconds and called again, over and over.
+
+- A node that calls again without having hung up replaces its earlier call (from the same address only). The log says why a
+  node hung up, when it gives a reason.
+
 - Noise check: a caller with 4 or more nodes behind it (`AMP_NOISE_HUB_NODES`) is treated as a hub. It is warned the third 
   and fourth time, in words of its own, and only disconnected after the fifth. See "Noise Check" in docs/user.md.
 
