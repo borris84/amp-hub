@@ -482,6 +482,32 @@ put it first, last or in the middle, or leave it out for no playback. The defaul
 `AMP_NOISE_CLIP_SEC` (default 3, up to 10) is how much is played. It is only kept in memory, so 
 this works without the archive, and it isn't played louder than the speech.
 
+**Hubs.** A node that has 4 or more others behind it (`AMP_NOISE_HUB_NODES`) is treated as a hub, 
+since the noise is probably from somebody who is connected to it. It is muted each time, as 
+all others, but:
+
+1. The first two times nothing is said.
+2. The third and fourth time (from `AMP_NOISE_HUB_WARN_FROM` on) it gets a warning when it has 
+   stopped transmitting, and stays connected. It is heard, and hears the others, during that.
+3. The fifth time (`AMP_NOISE_HUB_STRIKES`) it is told so, hears its noise and is disconnected.
+
+Everybody on that hub hears what is said to it. The messages are
+
+    AMP_NOISE_HUB_WARNING="Attention, node $node $call. Your hub is sending noise to $our_node, which is potentially harmful interference to the network. It may come from one of the $count nodes that are connected to you. Please find it, and disconnect it. If this goes on, your hub will be disconnected."
+    AMP_NOISE_HUB_DROP_WARNING="Attention, node $node $call. Your hub is still sending noise to $our_node. This is what we hear from you. $clip Please check the nodes that are connected to you. Your hub is now being disconnected."
+
+`$count` is how many nodes are behind it, and `$left` how many times more it can happen until it is 
+disconnected. `$clip` works in both. 
+
+- The count is from the list that nodes send of everything that they reach, so a small node that
+  is connected to a big hub counts as a hub too. App users have no list, and are never hubs.
+- `AMP_NOISE_HUB_NODES=0` turns this off: hubs are like all others. `AMP_NOISE_HUB_STRIKES=0` 
+  only warns them, and never disconnects them.
+- If `AMP_NOISE_STRIKES` is changed, hubs are warned from that time on, and disconnected two 
+  times later, unless their own settings say something else.
+
+**Good to know**
+
 - Noise under -36 dBFS (`AMP_NOISE_LEVEL_DB`) is left alone. 
 - `AMP_NOISE_IGNORE=503681,503682` are nodes or call signs that are never checked. Trunks
   between hubs aren't either (turn this on on each hub), and permanent links are muted but not

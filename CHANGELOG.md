@@ -2,6 +2,9 @@
 
 ## Unreleased (borris84 fork)
 
+- Noise check: a caller with 4 or more nodes behind it (`AMP_NOISE_HUB_NODES`) is treated as a hub. It is warned the third 
+  and fourth time, in words of its own, and only disconnected after the fifth. See "Noise Check" in docs/user.md.
+
 - Connection log: `AMP_CONNECT_LOG` is a file that gets a line for everybody who connects or disconnects, in the format of 
   Supermon's own log. See "Connection Log" in docs/user.md.
 

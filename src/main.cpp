@@ -187,7 +187,9 @@ static string centralSettings(const NodeEnv& env) {
 
     const int strikes = std::max(0, env.getInt("NOISE_STRIKES", 3));
     add("NOISE_CHECK", "Noise check", isOn("NOISE_CHECK"), strikes == 0 ? string("on, callers are only muted") :
-        "on, callers are dropped after " + to_string(strikes) + " time" + (strikes == 1 ? "" : "s"));
+        "on, callers are dropped after " + to_string(strikes) + " time" + (strikes == 1 ? "" : "s") +
+        (env.getInt("NOISE_HUB_NODES", 4) <= 0 ? "" : ", hubs after " + 
+            to_string(std::max(0, env.getInt("NOISE_HUB_STRIKES", strikes + 2)))));
     add("DTMF_MUTE", "DTMF mute", isOn("DTMF_MUTE"), "on");
     add("RX_TIMEOUT_SEC", "RX timeout", env.getInt("RX_TIMEOUT_SEC", 0) > 0, "after " + sec("RX_TIMEOUT_SEC", 0));
     add("BRIDGE_CHECK", "Bridging check", isOn("BRIDGE_CHECK"), 
@@ -610,12 +612,24 @@ int main(int argc, const char** argv) {
             check.forgetMs = (unsigned)std::clamp(env.getInt("NOISE_FORGET_MIN", 60), 1, 24 * 60) * 60 * 1000;
             check.clipMs = (unsigned)std::clamp(env.getInt("NOISE_CLIP_SEC", 3), 0, 10) * 1000;
             check.warning = env.str("NOISE_WARNING", "");
+            // Those with many nodes behind them are warned first, and dropped later. (If nobody
+            // is dropped they are only muted too, unless these are set.)
+            const int strikes = (int)check.strikes;
+            check.hubNodes = (unsigned)std::max(0, env.getInt("NOISE_HUB_NODES", 4));
+            check.hubWarnFrom = (unsigned)std::max(0, env.getInt("NOISE_HUB_WARN_FROM", strikes));
+            check.hubStrikes = (unsigned)std::max(0, env.getInt("NOISE_HUB_STRIKES", strikes ? strikes + 2 : 0));
+            check.hubWarning = env.str("NOISE_HUB_WARNING", "");
+            check.hubDropWarning = env.str("NOISE_HUB_DROP_WARNING", "");
             if (env.get("NOISE_IGNORE"))
                 check.ignore = splitList(env.get("NOISE_IGNORE"));
             bridge.setNoiseCheck(check, &nodeDb, localNodes);
             log.info("Node %s: noise check on (muted after %.1f s of noise over %.0f dB, %s)", num, 
                 check.periodMs / 1000.0, check.minDb, check.strikes == 0 ? "never dropped" : 
                 ("dropped after " + to_string(check.strikes) + " times").c_str());
+            if (check.hubNodes > 0)
+                log.info("Node %s: noise check: hubs (%u or more nodes behind them) are warned from time %u on, %s", 
+                    num, check.hubNodes, check.hubWarnFrom, check.hubStrikes == 0 ? "never dropped" :
+                    ("dropped after " + to_string(check.hubStrikes)).c_str());
         }
         // Who connects and disconnects, in a file as Supermon has it
         if (const string path = env.str("CONNECT_LOG", ""); !path.empty()) {
