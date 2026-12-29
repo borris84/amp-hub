@@ -27,6 +27,9 @@
 #include <cmath> 
 #include <queue>
 #include <thread>
+#include <functional>
+#include <map>
+#include <set>
 #include <memory>
 #include <new>
 #include <string>
@@ -76,6 +79,9 @@
 #include "NodeDirectory.h"
 #include "NodeLists.h"
 #include "NodeDatabase.h"
+#include "AprsDecoder.h"
+#include "ConnectLog.h"
+#include "LogFile.h"
 #include "EchoLinkDirectory.h"
 #include "LineEchoLink.h"
 #include "LineUsrp.h"
@@ -188,6 +194,9 @@ static string centralSettings(const NodeEnv& env) {
         "on, dropped " + sec("BRIDGE_GRACE_SEC", 60) + " after the warning");
     add("LOOP_CHECK", "Loop check", env.str("LOOP_CHECK", "ON") != "OFF", "on, dropped after " + sec("LOOP_GRACE_SEC", 20));
     add("BROADCAST_NODES", "Broadcast nodes", !list("BROADCAST_NODES").empty(), list("BROADCAST_NODES"), "none");
+    add("CONNECT_LOG", "Connection log", !env.str("CONNECT_LOG", "").empty(), env.str("CONNECT_LOG", ""));
+    add("APRS_LOG", "APRS log", !env.str("APRS_LOG", "").empty(), env.str("APRS_LOG", ""));
+    add("APRS_ANNOUNCE", "APRS announcements", isOn("APRS_ANNOUNCE") && !env.str("APRS_LOG", "").empty(), "on");
     add("DTMF_LINK_NODES", "DTMF link commands", !list("DTMF_LINK_NODES").empty(), 
         "only from " + list("DTMF_LINK_NODES"), "from anybody (the permanent ones from nobody)");
     add("AMI_HIDE_KEYED", "Never transmitting in the manager", !list("AMI_HIDE_KEYED").empty(), 
@@ -237,6 +246,7 @@ struct HubNode {
     bool usrp = false;
     unique_ptr<amp::CentralLink> central;
     unique_ptr<amp::NodeArchive> archive;
+    unique_ptr<amp::AprsDecoder> aprs;
 };
 
 int main(int argc, const char** argv) {
@@ -368,6 +378,16 @@ int main(int argc, const char** argv) {
     amp::NodeDirectory directory;
     // AllStarLink's list of nodes (who a node belongs to), for the bridging warnings
     amp::NodeDatabase nodeDb(log);
+    // The log files (connections, APRS): nodes can share one
+    map<string, shared_ptr<amp::LogFile>> logFiles;
+    auto logFile = [&log, &logFiles](const string& path, const string& header) {
+        auto& f = logFiles[path];
+        if (!f)
+            f = make_shared<amp::LogFile>(log, path, header);
+        return f;
+    };
+    // An EchoLink station's number (set when EchoLink is up)
+    function<unsigned(const string&)> echoLinkNumber;
     vector<string> localNodes;
     for (const auto& n : nodes)
         localNodes.push_back(n->number);
@@ -597,6 +617,57 @@ int main(int argc, const char** argv) {
                 check.periodMs / 1000.0, check.minDb, check.strikes == 0 ? "never dropped" : 
                 ("dropped after " + to_string(check.strikes) + " times").c_str());
         }
+        // Who connects and disconnects, in a file as Supermon has it
+        if (const string path = env.str("CONNECT_LOG", ""); !path.empty()) {
+            const auto file = logFile(path, "");
+            const string number = n.number;
+            bridge.setConnectTap([file, number, &nodeDb, &echoLinkNumber](const amp::ConnectEvent& e) {
+                file->write(amp::ConnectLog::line(e, number, &nodeDb, echoLinkNumber, time(nullptr)));
+            });
+            log.info("Node %s: connections are logged to %s", num, path.c_str());
+        }
+        // Packets (APRS) are decoded for each caller by itself, and logged to a file
+        if (const string path = env.str("APRS_LOG", ""); !path.empty()) {
+            amp::AprsDecoder::Config c;
+            c.program = env.str("DIREWOLF", "/usr/bin/direwolf");
+            auto names = [&env](const char* key) {
+                set<string> r;
+                for (string e : splitList(env.str(key, ""))) {
+                    for (char& ch : e)
+                        ch = (char)toupper((unsigned char)ch);
+                    r.insert(e);
+                }
+                return r;
+            };
+            c.only = names("APRS_NODES");
+            c.ignore = names("APRS_IGNORE");
+            // Said to everybody when nobody transmits
+            if (env.str("APRS_ANNOUNCE", "") == "ON") {
+                const string text = env.str("APRS_ANNOUNCE_TEXT", "Attention! APRS beacon detected from $call.");
+                const unsigned maxWaitMs = (unsigned)std::clamp(env.getInt("APRS_ANNOUNCE_WAIT_SEC", 120), 1, 3600) * 1000;
+                c.againSec = (unsigned)std::max(0, env.getInt("APRS_ANNOUNCE_AGAIN_SEC", 30));
+                amp::Bridge* b = &bridge;
+                c.heard = [b, text, maxWaitMs](const string& station, const string& node) {
+                    b->sayWhenClear(amp::AprsDecoder::announcement(text, station, node), maxWaitMs);
+                };
+            }
+            // What another node here has decoded already isn't done again
+            for (const auto& o : nodes)
+                if (!o->env.str("APRS_LOG", "").empty())
+                    c.ignore.insert(o->number);
+            n.aprs = make_unique<amp::AprsDecoder>(log, logFile(path, amp::AprsDecoder::HEADER));
+            string err;
+            if (n.aprs->start(c, err)) {
+                bridge.setCallAudio(n.aprs.get());
+                log.info("Node %s: APRS packets are logged to %s%s", num, path.c_str(), 
+                    c.heard ? ", and announced" : "");
+            } else {
+                log.error("Node %s: no APRS: %s", num, err.c_str());
+                n.aprs.reset();
+            }
+        }
+        else if (env.str("APRS_ANNOUNCE", "") == "ON")
+            log.error("Node %s: APRS_ANNOUNCE needs APRS_LOG too: no APRS", num);
         // Nodes that bring other nodes into this one are warned, then dropped
         if (env.str("BRIDGE_CHECK", "") == "ON") {
             const int grace = env.getInt("BRIDGE_GRACE_SEC", 60);
@@ -743,11 +814,13 @@ int main(int argc, const char** argv) {
         }
     }
 
-    // The node list is only needed (and fetched) when a node checks for bridging or noise
+    // The node list is only needed (and fetched) when a node checks for bridging or noise, or
+    // logs its connections
     {
         bool any = false;
         for (const auto& n : nodes)
-            any |= n->env.str("BRIDGE_CHECK", "") == "ON" || n->env.str("NOISE_CHECK", "") == "ON";
+            any |= n->env.str("BRIDGE_CHECK", "") == "ON" || n->env.str("NOISE_CHECK", "") == "ON" ||
+                !n->env.str("CONNECT_LOG", "").empty();
         if (any) {
             const char* url = getenv("AMP_ASTDB_URL");
             nodeDb.start(getenv("AMP_ASTDB_FILE") && getenv("AMP_ASTDB_FILE")[0] ? getenv("AMP_ASTDB_FILE") :
@@ -822,6 +895,10 @@ int main(int argc, const char** argv) {
                         "echolink chat <text>            Send text to the stations\n",
                         [el](const vector<string>& w, bool canChange) { return el->command(w, canChange); });
                 echoDir.start();
+                echoLinkNumber = [&echoDir](const string& call) {
+                    amp::EchoLinkDirectory::Station s;
+                    return echoDir.findByCall(call, s) ? s.id : 0u;
+                };
             }
         }
     }

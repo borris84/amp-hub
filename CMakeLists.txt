@@ -95,6 +95,9 @@ add_executable(amp-hub
   amp-core/src/NodeDirectory.cpp
   amp-core/src/CentralLink.cpp
   amp-core/src/NodeArchive.cpp
+  amp-core/src/LogFile.cpp
+  amp-core/src/ConnectLog.cpp
+  amp-core/src/AprsDecoder.cpp
   amp-core/src/StreamMixer.cpp
   amp-core/src/BridgeCall.cpp
   amp-core/src/BridgeIn.cpp

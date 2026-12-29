@@ -995,6 +995,106 @@ either. This is for the manager (allmon3, Supermon) and the `rpt` commands: the 
 its web page and amp-central still show everything. The node's own status (`RPT_RXKEYED` and
 `RPT_TXKEYED`) doesn't change either: it still says that something is received or sent.
 
+# Connection Log (Supermon)
+
+The hub can write who connects and disconnects to a file, in the format of Supermon's own 
+connection log (the one that its `smlogger` script writes from `connpgm` and `discpgm`). No script is 
+needed:
+
+    AMP_CONNECT_LOG=/var/log/amp-hub/connectlog
+
+A line is added for each one:
+
+    Tue Dec 29 09:15:02 EST 2026 == 503681 Connected AllStar 2000 <=IN== W1AW ARRL Newington, CT (192.0.2.1)
+    Tue Dec 29 09:20:41 EST 2026 == 503681 Disconnected AllStar 2000 =v= W1AW ARRL Newington, CT (192.0.2.1)
+
+`<=IN==` means that they connected to the hub, `=OUT=>` that the hub connected to them. Apps and phones are
+`Callsign`, and EchoLink stations `EchoLink`. All of the hub's nodes can use one file (each line says 
+which node it was), or a node can have its own with `AMP_NODE<n>_CONNECT_LOG`. A channel's calls between 
+hubs aren't logged. When the hub itself stops, the ones that were connected get no line.
+
+Who a node belongs to comes from AllStarLink's list, which the hub fetches once a day when this is on 
+(see `AMP_ASTDB_URL`).
+
+Supermon shows `/var/log/asterisk/connectlog` on the computer that it runs on. If that is the hub's:
+
+    sudo mkdir -p /var/log/asterisk
+    sudo ln -s /var/log/amp-hub/connectlog /var/log/asterisk/connectlog
+
+(Move a log that is there already out of the way first.) If Supermon is on another computer, the file has 
+to be copied or shared there.
+
+The file isn't emptied by the hub. It can be moved away or rotated at any time, and the hub starts a new one. For 
+example, `/etc/logrotate.d/amp-hub`:
+
+    /var/log/amp-hub/connectlog /var/log/amp-hub/aprs.csv {
+        monthly
+        rotate 12
+        missingok
+        notifempty
+    }
+
+# APRS Packets (Direwolf)
+
+The hub can decode the APRS packets (AX.25, 1200 bit/s) that callers send, and log them to a file. Each 
+caller is decoded by itself, before anything is mixed, so a packet isn't lost because somebody else is 
+talking, or sending noise, at the same time. Two callers can even send one at the same time. Direwolf does the decoding, and 
+has to be installed:
+
+    sudo apt install direwolf
+
+Then, in `/etc/amp-hub.env`:
+
+    AMP_APRS_LOG=/var/log/amp-hub/aprs.csv
+
+It doesn't need a sound card, a virtual audio device or a configuration of its own. The file is Direwolf's own CSV log, with 
+one difference: the first column (`chan`) is the node number, or call sign, of the caller that sent it:
+
+    chan,utime,isotime,source,heard,level,error,dti,name,symbol,latitude,longitude,speed,...
+    2000,1798549765,2026-12-29T13:09:25Z,W1AW-9,W1AW-9,51(14/14),0,!,W1AW-9,/>,41.714667,-72.727000,...
+
+- `AMP_APRS_NODES=2000,2001` decodes only those callers. Without it, all of them are.
+- `AMP_APRS_IGNORE=503681,503682` leaves those callers out (see "Several hubs" below).
+- `AMP_NODE<n>_APRS_LOG` and `AMP_NODE<n>_APRS_NODES` are for one node. When several of the hub's nodes have this on,
+  the links between them aren't decoded, so a packet is logged once, for the caller that sent it. 
+- A packet that comes in through two other nodes is logged for each of them.
+- Packets are decoded even if the caller is muted (`AMP_DTMF_MUTE`, `AMP_NOISE_CHECK`). They are still heard, as before: 
+  this doesn't take them out of the audio.
+- A Direwolf is started for a caller when it transmits, and ends after a minute of quiet. Each one takes about 12 MB of 
+  memory, and little processor time. There are at most 32 at a time.
+- The CODEC matters: ulaw and better are fine, while GSM can spoil packets.
+- `AMP_NODE<n>_...` works for all of these settings.
+- `AMP_DIREWOLF` is where the program is, if it isn't `/usr/bin/direwolf`.
+
+**Announcing them.** The hub can also say who sent a packet, to everybody in the main channel. This is off unless 
+you turn it on, and needs `AMP_APRS_LOG` too. (The text here is the default, so it can be left out.)
+
+    AMP_APRS_ANNOUNCE=ON
+    AMP_APRS_ANNOUNCE_TEXT=Attention! APRS beacon detected from $call.
+
+It is only said when nobody is transmitting (and has been quiet for `AMP_PLAYBACK_IDLE_MS`, half a second). If the 
+channel stays busy it waits, for `AMP_APRS_ANNOUNCE_WAIT_SEC` (120) at most, and is then left out. If somebody starts to 
+transmit while it is being said, it finishes. 
+
+In the text, `$call` is the station that the packet is from, spelled out (W1AW-9 is "W 1 A W dash 9"), and `$node` is the 
+caller that sent it to the hub. A station isn't announced again within `AMP_APRS_ANNOUNCE_AGAIN_SEC` (30), so that a 
+packet that comes in twice is said once. Set it higher for stations that send often. The log always has all of them.
+
+The linked nodes hear the announcements as well.
+
+**Several hubs.** When hubs that are linked to each other (ex: a core and its spokes) all decode packets, a packet 
+gets to each of them, and each would log and announce it. So every hub should ignore the other hubs that it is linked to, 
+and only decode its own callers. For example, with a core 503681 and the spokes 503680 and 503682:
+
+    # on the core
+    AMP_APRS_IGNORE=503680,503682
+    # on each spoke
+    AMP_APRS_IGNORE=503681
+
+A packet is then logged once, on the hub that it came in on, and announced once: everybody hears it over the links. 
+If only the core has Direwolf, it shouldn't ignore the spokes. It then gets what each spoke sends, which is already the mix 
+of that spoke's callers.
+
 # Central Management (amp-central)
 
 Several hubs can be watched and run from one web page, amp-central, which runs on a

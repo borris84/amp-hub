@@ -2,6 +2,13 @@
 
 ## Unreleased (borris84 fork)
 
+- Connection log: `AMP_CONNECT_LOG` is a file that gets a line for everybody who connects or disconnects, in the format of 
+  Supermon's own log. See "Connection Log" in docs/user.md.
+
+- APRS: `AMP_APRS_LOG` is a file that gets the APRS packets that callers send. Direwolf decodes them (it has to be 
+  installed), for each caller by itself, so that others who transmit at the same time don't spoil them. See "APRS Packets" 
+  in docs/user.md. `AMP_APRS_ANNOUNCE=ON` (off by default) also says who sent one, when nobody is transmitting.
+
 - `AMP_AMI_HIDE_KEYED` lists connected nodes that never show as transmitting in the manager (allmon3, Supermon), ex: 
   the ones that only link other nodes together. See "Nodes that never show as transmitting" in docs/user.md.
 
