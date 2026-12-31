@@ -64,6 +64,8 @@ add_executable(amp-hub
   amp-core/src/IAX2FrameFull.cpp
   amp-core/src/IAX2Util.cpp
   amp-core/src/RegisterTask.cpp
+  amp-core/src/NodeCheck.cpp
+  src/node-check.cpp
   amp-core/src/StatsTask.cpp
   amp-core/src/Transcoder_G711_ULAW.cpp
   amp-core/src/Transcoder_SLIN_48K.cpp

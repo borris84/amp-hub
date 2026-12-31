@@ -93,6 +93,7 @@
 #include "NoiseReducer.h"
 
 // asl-hub
+#include "node-check.h"
 #include "service-thread.h"
 #include "NumberAuthorizerStd.h"
 #include "LocalUsersFile.h"
@@ -254,6 +255,11 @@ struct HubNode {
 int main(int argc, const char** argv) {
 
     amp::setThreadName("Hub");
+
+    // "amp-hub --check": looks for problems, and ends
+    if (const int rc = amp::NodeCheck::commandLine(argc, argv, "env", [](const string& file) {
+        return nodeCheckSetup(file, VERSION, MAX_NODES); }); rc >= 0)
+        return rc;
 
     signal(SIGSEGV, sigHandler);
     MTLog2 log;

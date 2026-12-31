@@ -1138,6 +1138,27 @@ decides who may send which). The connection is dialed again when it drops.
 certificate is checked against the system's certificate authorities, or against
 `AMP_CENTRAL_CA_FILE`.
 
+# Checking The Node
+
+When the node isn't registered or can't be called, this looks for the reason (as ASL3's `asl-node-auth-check`):
+
+    sudo amp-hub --check
+
+It changes nothing, and takes some seconds. Each line is OK, Info, WARNING or ERROR, with what to do about it below. It looks at:
+
+* **The settings**: names that aren't known (typing mistakes), values that aren't ON or OFF, lines that do nothing, nodes without a
+  password, and JSON files (ex: the manager's users) with a mistake in them, with the line.
+* **This computer**: whether amp-hub runs (and is the installed version), whether it has the IAX port or another program
+  took it, the address that others see, over the web and over UDP (two different ones mean a shared address, CGNAT), and the clock.
+* **Each node**: whether it is registered and what the registration server said, where other nodes find it (DNS), 
+  whether somebody else registers the same number, and whether other nodes can call it. For that AllStarLink's
+  test server (nodeprobe.allstarlink.org) sends it a few packets.
+
+The other options: `--node <node>` for only one node, `--json` for programs (the format is that of ASL's tool), and `--env <file>` for
+another file. The exit status is 0 (no errors; there can be warnings), 1 (errors) or 2 (it couldn't be done).
+
+`amp-hub-rx "rpt show registrations"` shows only the registrations.
+
 # Asking The Hub Questions From A Script
 
 Scripts on the same machine can ask the hub what it is doing, the same way

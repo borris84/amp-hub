@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+- `sudo amp-hub --check` looks for problems, as ASL3's asl-node-auth-check does: mistakes in the settings file, whether each node 
+  is registered, the address that others see, DNS, and whether other nodes can call it. It says what to do about what it 
+  finds. See "Checking The Node" in docs/user.md. `amp-hub-rx "rpt show registrations"` shows the registrations.
+
+- The settings file that we ship had `AMP_ASL_DNS_BASE`, which was never used. The setting is `AMP_ASL_DNS_ROOT`.
+
 - The answer to a POKE ("are you there?") is the same as Asterisk's. Transceive (the Mac app) didn't take ours, so its 
   connect button stayed off for these nodes.
 
