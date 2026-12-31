@@ -227,6 +227,7 @@ struct HubNode {
     unsigned lineId = 0;
     amp::StatsCounters stats;
     amp::SquelchTrim trims;
+    amp::EmphasisNodes emphasis;
     amp::DenoiseNodes denoise;
     amp::LinksFile links;
     // Who may connect (ASL3's allowlist/denylist, and the two policies)
@@ -463,6 +464,19 @@ int main(int argc, const char** argv) {
                 log.info("Node %s: squelch trim for %u node(s) from %s", num, 
                     (unsigned)n.trims.all().size(), file.c_str());
             bridge.setSquelchTrim(&n.trims);
+        }
+
+        // The nodes whose emphasis is corrected, kept in a file too
+        {
+            const string file = env.str("EMPHASIS_FILE", n.index == 0 ? 
+                "/var/lib/amp-hub/emphasis.json" : "/var/lib/amp-hub/emphasis-" + n.number + ".json", false);
+            string err;
+            if (!n.emphasis.load(file, err))
+                log.error("Node %s: emphasis correction not loaded: %s", num, err.c_str());
+            else if (!n.emphasis.all().empty())
+                log.info("Node %s: emphasis correction for %u node(s) from %s", num, 
+                    (unsigned)n.emphasis.all().size(), file.c_str());
+            bridge.setEmphasis(&n.emphasis);
         }
 
         // The nodes whose audio goes through noise reduction, kept in a file too
@@ -702,6 +716,7 @@ int main(int argc, const char** argv) {
         // The node's commands
         if (n.index == 0) {
             control.setSquelchTrim(&n.trims);
+            control.setEmphasis(&n.emphasis);
             control.setDenoise(&n.denoise);
             control.setPlayback(n.playback.get());
             control.setActions(n.nodeActions.get());
@@ -711,6 +726,7 @@ int main(int argc, const char** argv) {
         } else {
             n.ownCommands = make_unique<amp::NodeCommands>(n.number, n.stats, time(nullptr));
             n.ownCommands->setSquelchTrim(&n.trims, socketAllows);
+            n.ownCommands->setEmphasis(&n.emphasis, socketAllows);
             n.ownCommands->setDenoise(&n.denoise, socketAllows);
             n.ownCommands->setPlayback(n.playback.get(), socketAllows);
             n.ownCommands->setActions(n.nodeActions.get(), socketAllows);
@@ -1039,6 +1055,12 @@ int main(int argc, const char** argv) {
                 nlohmann::json j = nlohmann::json::array();
                 for (const auto& d : n.denoise.all())
                     j.push_back(d.first);
+                return j.dump(); 
+            });
+            n.central->addStatus("emphasis", [&n]() { 
+                nlohmann::json j = nlohmann::json::object();
+                for (const auto& e : n.emphasis.all())
+                    j[e.first] = e.second == 1 ? "deemph" : "preemph";
                 return j.dump(); 
             });
             n.central->addStatus("trims", [&n]() { return nlohmann::json(n.trims.all()).dump(); });

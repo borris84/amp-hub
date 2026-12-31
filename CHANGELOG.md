@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+- The emphasis of a node that isn't set up right can be corrected: `amp-hub-rx "emphasis 1999 deemph"` for one that sounds thin 
+  and sharp, `preemph` for one that sounds muffled. The curves are those of amp-server's audio processing. See "Correcting A 
+  Node's Emphasis" in docs/user.md.
+
 - `sudo amp-hub --check` looks for problems, as ASL3's asl-node-auth-check does: mistakes in the settings file, whether each node 
   is registered, the address that others see, DNS, and whether other nodes can call it. It says what to do about what it 
   finds. See "Checking The Node" in docs/user.md. `amp-hub-rx "rpt show registrations"` shows the registrations.

@@ -209,6 +209,29 @@ sending, up to about 60 ms of its tail gets through. What the node sent is still
 counted in the statistics and kept in the archive (the trim only changes what the other
 nodes hear).
 
+# Correcting A Node's Emphasis
+
+FM radios make high sounds louder when they transmit (pre-emphasis) and turn them down again when they
+receive (de-emphasis). A node that is wired or set up wrong misses one of these, or does it twice. The hub can correct
+that for the nodes you choose, by node number, or call sign for an app, from that node's next transmission:
+
+    amp-hub-rx "emphasis 1999 deemph"       # it sounds thin and sharp: turn the high sounds down
+    amp-hub-rx "emphasis 2000 preemph"      # it sounds muffled: turn them up
+    amp-hub-rx "emphasis 1999"              # see it
+    amp-hub-rx "emphasis"                   # see all of them
+    amp-hub-rx "emphasis 1999 off"          # stop it
+
+The curves are the ones in amp-server's audio processing with their usual settings: 6 dB an octave from 300 Hz on, and no
+change at 1 kHz. `preemph` also cuts what is above 5000 Hz, which would mostly be noise. A limiter keeps the result from
+distorting. `deemph` makes sounds below 1 kHz louder (up to 11 dB), so hum or a PL tone that the node lets through gets louder too.
+
+They are kept in `AMP_EMPHASIS_FILE` (default `/var/lib/amp-hub/emphasis.json`), which looks like
+`{"emphasis": {"1999": "deemph", "W1AW": "preemph"}}`. As with the squelch trims you can edit it while the hub runs,
+`amp-hub-rx "emphasis reload"` reads it right away, and it can't be changed through a socket that anybody can write to.
+It comes before the noise reduction, the DTMF mute and the noise check, so those work with the corrected sound. The
+archive and the APRS decoder get what the node sent, and the parrot's echo mode doesn't use it. If the node is a hub, 
+everybody who is heard through it is changed. The audio is 1 ms later.
+
 # Noise Reduction For A Noisy Node
 
 The hub can take the background noise out of what chosen nodes send, with RNNoise. It is made
@@ -273,6 +296,7 @@ AllStarLink stats (it is still registered), for example:
 |---|---|---|
 | Links file | `AMP_LINKS_FILE` (`/var/lib/amp-hub/links.json`) | `AMP_NODE<n>_LINKS_FILE` (`/var/lib/amp-hub/links-<number>.json`) |
 | Squelch trims | `AMP_SQUELCH_TRIM_FILE` (`squelch-trim.json`) | `AMP_NODE<n>_SQUELCH_TRIM_FILE` (`squelch-trim-<number>.json`) |
+| Emphasis correction | `AMP_EMPHASIS_FILE` (`emphasis.json`) | `AMP_NODE<n>_EMPHASIS_FILE` (`emphasis-<number>.json`) |
 | Noise reduction | `AMP_DENOISE_FILE` (`denoise.json`) | `AMP_NODE<n>_DENOISE_FILE` (`denoise-<number>.json`) |
 | Icecast streams | `AMP_ICECAST_<s>_...`, `AMP_STREAM_POSITIONS` | `AMP_NODE<n>_ICECAST_<s>_...`, `AMP_NODE<n>_STREAM_POSITIONS` |
 | amp-central | `AMP_CENTRAL_TOKEN` | `AMP_NODE<n>_CENTRAL_TOKEN` (each node is its own hub in amp-central: `hubadd` each number) |
@@ -975,7 +999,7 @@ Other commands for the calls:
     amp-hub-rx "rpt nodes 672731"          # the connected nodes
 
 The hub's own commands (`calls`, `call ...`, `links`, `playback ...`, `squelch trim ...`,
-`denoise ...`)
+`emphasis ...`, `denoise ...`)
 also work with `rpt` in front, for tools that only let `rpt` commands through.
 
 # Allmon3 (AMI)
@@ -1130,7 +1154,7 @@ to be opened on the hub:
     AMP_CENTRAL_URL=wss://central.example.com/hub
     AMP_CENTRAL_TOKEN=<the token that "amp_central hubadd" printed>
 
-The hub sends who is connected (and who is talking) whenever it changes, its noise reduction, squelch trims, permanent 
+The hub sends who is connected (and who is talking) whenever it changes, its emphasis corrections, noise reduction, squelch trims, permanent 
 links and stereo positions, and what is turned on in its settings (no passwords or secrets), and runs the
 commands that people send from the page (the same commands as `amp-hub-rx`; the server
 decides who may send which). The connection is dialed again when it drops.
